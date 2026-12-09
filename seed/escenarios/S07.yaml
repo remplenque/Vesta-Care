@@ -1,0 +1,15 @@
+id: S07
+nombre: "Datos en lote con retraso"
+modo: FAMILIA
+org: org-fam-gonzalez
+velocidad: 10
+duracion: "+5m"
+descripcion: "El teléfono de Rosa González sincroniza Health Connect con 25 minutos de retraso."
+criterio: "La UI muestra «Sincronizado hace 25 min» y el insight de sueño."
+pasos:
+  - { t: "+0s", accion: silenciar, device_id: "hc-rosa-gonzalez" }
+  - { t: "+5s", fuente: health_connect, device_id: "hc-rosa-gonzalez", retraso_min: 25, ventana_min: 30,
+      lote: { fc: [74, 77, 75], spo2: 96, pasos: 412, ubicacion: casa } }
+esperado:
+  - ui: "Rosa: «Sincronizado hace 25 min»"
+  - insight: "Rosa durmió menos de 5 horas las últimas 3 noches"

@@ -1,0 +1,226 @@
+# Personas FICTICIAS. No se guarda RUT: el `ref` es solo una clave de demo para el seed y los escenarios.
+# alcances "todos" = [vitales, ubicacion, alertas, actividad, compartir_familia]
+_todos: &todos [vitales, ubicacion, alertas, actividad, compartir_familia]
+
+personas:
+  # ---------------- Residencia Los Aromos (12; queda libre la cama H8-A) ----------------
+  - ref: r01
+    org: org-los-aromos
+    nombres: Jorge
+    apellidos: Araya Vega
+    edad: 88
+    habitacion: H1
+    cama: A
+    movilidad: semivalente
+    flags: [riesgo_fuga]
+    dispositivo: { fuente: gcare_4g, id_externo: "860000000000101" }
+    consentimiento:
+      otorgado_por: representante
+      representante: { nombre: "Rodrigo Araya", parentesco: hijo, respaldo_doc: "Poder simple N° 4512 (ficticio)" }
+      alcances: *todos
+    historial:
+      - { org: org-fam-araya, desde_dias: -420, hasta_dias: -2 }
+      - { org: org-los-aromos, desde_dias: -2 }
+    historial_dias: 30
+  - ref: r02
+    org: org-los-aromos
+    nombres: Luis
+    apellidos: Cárcamo Díaz
+    edad: 90
+    habitacion: H1
+    cama: B
+    movilidad: semivalente
+    flags: [riesgo_fuga, riesgo_caida]
+    dispositivo: { fuente: gcare_4g, id_externo: "860000000000102" }
+    consentimiento:
+      otorgado_por: representante
+      representante: { nombre: "Marta Cárcamo", parentesco: hija, respaldo_doc: "Declaración jurada simple (ficticia)" }
+      alcances: *todos
+  - ref: r03
+    org: org-los-aromos
+    nombres: María Inés
+    apellidos: Contreras Lagos
+    edad: 84
+    habitacion: H2
+    cama: A
+    movilidad: autovalente
+    flags: []
+    dispositivo: { fuente: gcare_4g, id_externo: "860000000000103" }
+    consentimiento: { otorgado_por: persona, alcances: *todos }
+  - ref: r04
+    org: org-los-aromos
+    nombres: Ana Luisa
+    apellidos: Tapia Mora
+    edad: 79
+    habitacion: H2
+    cama: B
+    movilidad: autovalente
+    flags: []
+    dispositivo: { fuente: gcare_4g, id_externo: "860000000000104" }
+    consentimiento: { otorgado_por: persona, alcances: [vitales, ubicacion, alertas, actividad] }
+  - ref: r05
+    org: org-los-aromos
+    nombres: Olga
+    apellidos: Saavedra Ríos
+    edad: 92
+    habitacion: H3
+    cama: A
+    movilidad: dependiente
+    flags: [riesgo_caida]
+    dispositivo: { fuente: generic_4g, id_externo: "860000000000205" }
+    consentimiento:
+      otorgado_por: representante
+      representante: { nombre: "Iván Saavedra", parentesco: sobrino, respaldo_doc: "Curaduría N° 77-2025 (ficticia)" }
+      alcances: *todos
+    sim: { sin_senal_min: 40 }    # reloj genérico sin señal hace 40 min (alerta R08 abierta al iniciar)
+  - ref: r06
+    org: org-los-aromos
+    nombres: Teresa
+    apellidos: Valdés Ortiz
+    edad: 86
+    habitacion: H3
+    cama: B
+    movilidad: semivalente
+    flags: [riesgo_caida]
+    dispositivo: { fuente: gcare_4g, id_externo: "860000000000106" }
+    consentimiento: { otorgado_por: persona, alcances: *todos }
+  - ref: r07
+    org: org-los-aromos
+    nombres: Ramón
+    apellidos: Fuentealba Gatica
+    edad: 83
+    habitacion: H4
+    cama: A
+    movilidad: autovalente
+    flags: []
+    dispositivo: { fuente: gcare_4g, id_externo: "860000000000107" }
+    consentimiento: { otorgado_por: persona, alcances: *todos }
+  - ref: r08
+    org: org-los-aromos
+    nombres: Sergio
+    apellidos: Lillo Navarrete
+    edad: 87
+    habitacion: H4
+    cama: B
+    movilidad: semivalente
+    flags: [riesgo_caida]
+    dispositivo: { fuente: gcare_4g, id_externo: "860000000000108" }
+    consentimiento:
+      otorgado_por: representante
+      representante: { nombre: "Claudia Lillo", parentesco: hija, respaldo_doc: "Poder simple N° 3390 (ficticio)" }
+      alcances: *todos
+  - ref: r09
+    org: org-los-aromos
+    nombres: Carmen Gloria
+    apellidos: Pizarro Rojas
+    edad: 81
+    habitacion: H5
+    cama: A
+    movilidad: autovalente
+    flags: []
+    dispositivo: { fuente: gcare_4g, id_externo: "860000000000109" }
+    consentimiento: { otorgado_por: persona, alcances: *todos }
+  - ref: r10
+    org: org-los-aromos
+    nombres: Eduardo
+    apellidos: Bravo Medina
+    edad: 89
+    habitacion: H6
+    cama: A
+    movilidad: autovalente
+    flags: []
+    dispositivo: { fuente: generic_4g, id_externo: "860000000000210" }
+    consentimiento: { otorgado_por: persona, alcances: *todos }
+    # Segunda versión: Eduardo revoca la ubicación (vitales, alertas y actividad siguen).
+    consentimiento_v2: { otorgado_por: persona, alcances: [vitales, alertas, actividad], hace_horas: 30 }
+  - ref: r11
+    org: org-los-aromos
+    nombres: Hilda
+    apellidos: Sepúlveda Ruiz
+    edad: 94
+    habitacion: H7
+    cama: A
+    movilidad: dependiente
+    flags: [riesgo_caida]
+    dispositivo: null
+    consentimiento: null          # rechazado -> "Sin monitoreo"
+    consentimiento_rechazado: { por: representante, nombre: "Ximena Sepúlveda", parentesco: hija }
+  - ref: r12
+    org: org-los-aromos
+    nombres: Patricio
+    apellidos: Orellana Muñoz
+    edad: 80
+    habitacion: H7
+    cama: B
+    movilidad: autovalente
+    flags: []
+    dispositivo: { fuente: gcare_4g, id_externo: "860000000000112" }
+    consentimiento: { otorgado_por: persona, alcances: *todos }
+
+  # ---------------- Casa de Reposo Santa Clara (10, plan Pro con beacons) ----------------
+  - { ref: s01, org: org-santa-clara, nombres: Rosa Elvira, apellidos: Cáceres Pino, edad: 85, habitacion: S101, cama: A,
+      movilidad: autovalente, flags: [], dispositivo: { fuente: gcare_4g, id_externo: "860000000000301" },
+      consentimiento: { otorgado_por: persona, alcances: *todos } }
+  - { ref: s02, org: org-santa-clara, nombres: Humberto, apellidos: Leiva Castro, edad: 91, habitacion: S101, cama: B,
+      movilidad: semivalente, flags: [riesgo_caida], dispositivo: { fuente: gcare_4g, id_externo: "860000000000302" },
+      consentimiento: { otorgado_por: representante, alcances: *todos,
+                        representante: { nombre: "Mauricio Leiva", parentesco: hijo, respaldo_doc: "Poder simple N° 1201 (ficticio)" } } }
+  - { ref: s03, org: org-santa-clara, nombres: Gladys, apellidos: Espinoza Vera, edad: 83, habitacion: S102, cama: A,
+      movilidad: autovalente, flags: [], dispositivo: { fuente: gcare_4g, id_externo: "860000000000303" },
+      consentimiento: { otorgado_por: persona, alcances: *todos } }
+  - { ref: s04, org: org-santa-clara, nombres: Arturo, apellidos: Pino Salinas, edad: 88, habitacion: S102, cama: B,
+      movilidad: semivalente, flags: [], dispositivo: { fuente: generic_4g, id_externo: "860000000000404" },
+      consentimiento: { otorgado_por: persona, alcances: *todos } }
+  - { ref: s05, org: org-santa-clara, nombres: Lidia, apellidos: Morales Vargas, edad: 90, habitacion: S103, cama: A,
+      movilidad: dependiente, flags: [riesgo_caida], dispositivo: { fuente: gcare_4g, id_externo: "860000000000305" },
+      consentimiento: { otorgado_por: representante, alcances: *todos,
+                        representante: { nombre: "Verónica Morales", parentesco: hija, respaldo_doc: "Curaduría N° 15-2024 (ficticia)" } } }
+  - { ref: s06, org: org-santa-clara, nombres: Manuel, apellidos: Rivas Toro, edad: 86, habitacion: S103, cama: B,
+      movilidad: semivalente, flags: [riesgo_fuga], dispositivo: { fuente: gcare_4g, id_externo: "860000000000306" },
+      consentimiento: { otorgado_por: persona, alcances: *todos } }
+  - { ref: s07, org: org-santa-clara, nombres: Nora, apellidos: Jiménez Alarcón, edad: 82, habitacion: S104, cama: A,
+      movilidad: autovalente, flags: [], dispositivo: { fuente: gcare_4g, id_externo: "860000000000307" },
+      consentimiento: { otorgado_por: persona, alcances: *todos } }
+  - { ref: s08, org: org-santa-clara, nombres: Óscar, apellidos: Figueroa Lagos, edad: 84, habitacion: S201, cama: A,
+      movilidad: autovalente, flags: [], dispositivo: { fuente: gcare_4g, id_externo: "860000000000308" },
+      consentimiento: { otorgado_por: persona, alcances: *todos } }
+  - { ref: s09, org: org-santa-clara, nombres: Elsa, apellidos: Cortés Aguirre, edad: 95, habitacion: S202, cama: A,
+      movilidad: dependiente, flags: [riesgo_caida], dispositivo: { fuente: generic_4g, id_externo: "860000000000409" },
+      consentimiento: { otorgado_por: representante, alcances: *todos,
+                        representante: { nombre: "Camila Cortés", parentesco: nieta, respaldo_doc: "Poder simple N° 0877 (ficticio)" } } }
+  - { ref: s10, org: org-santa-clara, nombres: Raúl, apellidos: Henríquez Soto, edad: 87, habitacion: S203, cama: A,
+      movilidad: semivalente, flags: [], dispositivo: { fuente: gcare_4g, id_externo: "860000000000310" },
+      consentimiento: { otorgado_por: persona, alcances: *todos } }
+
+  # ---------------- Modo Familia ----------------
+  - ref: f01
+    org: org-fam-gonzalez
+    nombres: Rosa
+    apellidos: González Fuentes
+    edad: 81
+    movilidad: autovalente
+    flags: [vive_solo]
+    dispositivo: { fuente: health_connect, id_externo: "hc-rosa-gonzalez" }
+    consentimiento: { otorgado_por: persona, alcances: *todos }
+    historial_dias: 30
+    sim: { noches_sueno_corto: 3 }   # insight de tendencia del escenario S07
+  - ref: f02
+    org: org-fam-perez
+    nombres: Hernán
+    apellidos: Pérez Soto
+    edad: 77
+    movilidad: autovalente
+    flags: [vive_solo]
+    dispositivo: { fuente: healthkit, id_externo: "hk-hernan-perez" }
+    consentimiento: { otorgado_por: persona, alcances: *todos }
+    historial_dias: 30
+  - ref: f03
+    org: org-fam-munoz
+    nombres: Elena
+    apellidos: Muñoz Rojas
+    edad: 85
+    movilidad: semivalente
+    flags: [vive_solo, riesgo_caida]
+    dispositivo: { fuente: generic_4g, id_externo: "860000000000511" }
+    consentimiento: { otorgado_por: persona, alcances: *todos }
+    historial_dias: 30

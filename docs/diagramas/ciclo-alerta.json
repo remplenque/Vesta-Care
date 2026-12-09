@@ -1,0 +1,47 @@
+{
+  "type": "state",
+  "title": "La vida de una alerta",
+  "subtitle": "Qué pasa entre la caída y el «ya estoy con ella»",
+  "eyebrow": "Explicador",
+  "caption": "Una regla abre la alerta. Si es crítica y nadie la toma en 3 minutos, se escala a la dirección. Reconocer no la cierra: alguien la resuelve con tipo y nota, y todo queda auditado. «Sin datos» se resuelve sola cuando vuelve la señal.",
+  "lang": "es",
+  "skin": "light",
+  "fonts": "system",
+  "motion": "trace",
+  "nodes": [
+    {"id":"inicio","shape":"start","row":0,"col":0},
+    {"id":"abierta","label":"Abierta","sub":"suena en el turno","icon":"flag","row":0,"col":1},
+    {"id":"reconocida","label":"Reconocida","sub":"«voy en camino»","icon":"person","row":0,"col":2},
+    {"id":"resuelta","label":"Resuelta","sub":"tipo + nota","icon":"check","focal":true,"row":0,"col":3},
+    {"id":"fin","shape":"end","row":0,"col":4},
+    {"id":"escalada","label":"Escalada","sub":"aviso a la dirección","icon":"phone","row":1,"col":2},
+    {"id":"auto","label":"Auto-resuelta","sub":"la señal volvió","kind":"muted","row":2,"col":1}
+  ],
+  "edges": [
+    ["inicio","abierta","regla se cumple"],
+    ["abierta","reconocida","alguien la toma","primary"],
+    ["reconocida","resuelta","resolver [nota]","primary"],
+    ["resuelta","fin"],
+    ["abierta","escalada","[crítica, 3 min sin respuesta]"],
+    ["escalada","reconocida","alguien la toma"],
+    ["abierta","auto","[R08] vuelve la señal"],
+    ["auto","fin"],
+    ["abierta","resuelta","resolver directo"]
+  ],
+  "evidence": [
+    {
+      "id": "escalada",
+      "file": "apps/api/vesta/rules/alertas.py",
+      "line": 126,
+      "note": "escalar(): crítica sin reconocer > 3 min"
+    },
+    {
+      "id": "resuelta",
+      "file": "apps/api/vesta/rules/alertas.py",
+      "line": 102,
+      "note": "resolver(): si no estaba reconocida, la reconoce en el mismo acto"
+    },
+    {"id":"auto","file":"apps/api/vesta/rules/alertas.py","line":117}
+  ],
+  "out": "../../apps/web/public/explicadores/ciclo-alerta.html"
+}

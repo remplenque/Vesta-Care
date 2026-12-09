@@ -1,0 +1,18 @@
+id: S02
+nombre: "Caída nocturna en Habitación 4"
+modo: ELEAM
+org: org-los-aromos
+hora_virtual_inicio: "03:10"
+velocidad: 10
+duracion: "+5m"
+descripcion: "Sergio Lillo (r08) se cae de noche. Nadie reconoce la alerta y escala a la directora."
+criterio: "Alerta crítica en < 2 s; escala a los 3 min; Claudia la ve."
+pasos:
+  - { t: "+0s",  fuente: gcare_4g, imei: "860000000000108", type: WEAR, data: { "on": true } }
+  - { t: "+90s", fuente: gcare_4g, imei: "860000000000108", type: FALL, data: { lat: -33.45604, lon: -70.59698 } }
+  - { t: "+95s", fuente: gcare_4g, imei: "860000000000108", type: HR, data: { bpm: 104 } }
+esperado:
+  - alerta: { persona: r08, regla: R02_CAIDA, severidad: critica, zona: H4 }
+  - ui: "H4 pulsa en coral; la alerta aparece primera en la cola"
+  - escalamiento: "si nadie la reconoce en 3 min virtuales, notifica a Paula (director)"
+  - familia: "Claudia Lillo recibe la alerta (compartir_familia + Conexión Familia activa)"

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: mensaje-error-alerta
+expected_outcome: |
+  Reescribe el mensaje (en la API o en el cliente) para que diga qué pasó y qué hacer, en es-CL, sin códigos técnicos, y deja la cola actualizada.

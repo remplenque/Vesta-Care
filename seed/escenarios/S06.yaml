@@ -1,0 +1,20 @@
+id: S06
+nombre: "Consentimiento de ubicación revocado"
+modo: ELEAM
+org: org-los-aromos
+velocidad: 10
+duracion: "+5m"
+descripcion: "Eduardo Bravo (r10) vuelve a autorizar su ubicación y luego la revoca. Las posiciones posteriores se descartan en la ingesta."
+criterio: "Las posiciones no se guardan; la auditoría muestra los rechazos; la UI dice «Ubicación no autorizada»."
+pasos:
+  - { t: "+0s",  accion: silenciar, imei: "860000000000210" }
+  - { t: "+0s",  accion: consentimiento, persona: r10, alcances: [vitales, ubicacion, alertas, actividad] }
+  - { t: "+20s", fuente: generic_4g, imei: "860000000000210", cmd: UD, pos_m: [2, 5] }
+  - { t: "+60s", accion: consentimiento, persona: r10, alcances: [vitales, alertas, actividad] }
+  - { t: "+90s", fuente: generic_4g, imei: "860000000000210", cmd: UD, pos_m: [3, 5] }
+  - { t: "+150s", fuente: generic_4g, imei: "860000000000210", cmd: UD, pos_m: [4, 6] }
+  - { t: "+160s", fuente: generic_4g, imei: "860000000000210", cmd: bphrt, bpm: 76 }
+  - { t: "+200s", accion: reanudar, imei: "860000000000210" }
+esperado:
+  - rechazos_auditoria: { persona: r10, minimo: 2 }
+  - ui: "La ficha de Eduardo dice «Ubicación no autorizada por la persona»"

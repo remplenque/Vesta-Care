@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+var/
+.env
+node_modules/
+apps/web/.next/
+apps/web/test-results/
+apps/web/playwright-report/
+*.tsbuildinfo
+.DS_Store
+.claude/settings.local.json

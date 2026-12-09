@@ -1,0 +1,130 @@
+"use client";
+// Estado en vivo de una organización: snapshot inicial + mensajes del WebSocket (spec 13.3).
+import { create } from "zustand";
+import type { Alerta, EventoApi, MensajeWs, Notificacion, Org, Persona, Plano, Rol, Umbrales } from "./tipos";
+
+export type Conexion = "conectando" | "en_vivo" | "reconectando" | "sin_acceso";
+
+interface EstadoVivo {
+  slug: string | null;
+  org: Org | null;
+  rol: Rol | null;
+  plano: Plano | null;
+  personas: Record<string, Persona>;
+  orden: string[];
+  alertas: Record<string, Alerta>;
+  umbrales: Umbrales | null;
+  ahoraServidor: string | null;
+  conexion: Conexion;
+  error: string | null;
+  /** Últimos eventos por persona (para la línea de tiempo en vivo). */
+  eventos: Record<string, EventoApi[]>;
+  notificaciones: Notificacion[];
+  /** Se incrementa con cada mensaje: las vistas REST lo usan para refrescar. */
+  pulso: number;
+  usuarioId: string | null;
+  aplicar: (m: MensajeWs) => void;
+  setConexion: (c: Conexion, error?: string | null) => void;
+  reiniciar: (slug: string, usuarioId: string | null) => void;
+}
+
+const ORDEN_ESTADO = { critica: 0, atencion: 1, sin_datos: 2, ok: 3, sin_monitoreo: 4 } as const;
+
+function ordenar(personas: Record<string, Persona>) {
+  return Object.values(personas)
+    .sort(
+      (a, b) =>
+        (a.habitacion ?? "~").localeCompare(b.habitacion ?? "~", "es", { numeric: true }) ||
+        a.apellidos.localeCompare(b.apellidos, "es"),
+    )
+    .map((p) => p.id);
+}
+
+export const useVivo = create<EstadoVivo>((set, get) => ({
+  slug: null,
+  org: null,
+  rol: null,
+  plano: null,
+  personas: {},
+  orden: [],
+  alertas: {},
+  umbrales: null,
+  ahoraServidor: null,
+  conexion: "conectando",
+  error: null,
+  eventos: {},
+  notificaciones: [],
+  pulso: 0,
+  usuarioId: null,
+  setConexion: (conexion, error = null) => set({ conexion, error }),
+  reiniciar: (slug, usuarioId) => {
+    if (get().slug === slug && get().usuarioId === usuarioId) return;
+    set({ slug, usuarioId, org: null, rol: null, plano: null, personas: {}, orden: [], alertas: {}, eventos: {}, conexion: "conectando" });
+  },
+  aplicar: (m) => {
+    const s = get();
+    switch (m.t) {
+      case "snapshot": {
+        const personas = Object.fromEntries(m.personas.map((p) => [p.id, p]));
+        set({
+          org: m.org,
+          rol: m.rol,
+          plano: m.plano,
+          personas,
+          orden: ordenar(personas),
+          alertas: Object.fromEntries(m.alertas_abiertas.map((a) => [a.id, a])),
+          umbrales: m.umbrales,
+          ahoraServidor: m.ahora,
+          conexion: "en_vivo",
+          error: null,
+          pulso: s.pulso + 1,
+        });
+        return;
+      }
+      case "persona_estado": {
+        if (!m.persona) return;
+        const nuevo = !s.personas[m.persona_id];
+        const personas = { ...s.personas, [m.persona_id]: m.persona };
+        set({ personas, orden: nuevo ? ordenar(personas) : s.orden, pulso: s.pulso + 1 });
+        return;
+      }
+      case "alerta": {
+        const alertas = { ...s.alertas };
+        if (m.alerta.estado === "resuelta") delete alertas[m.alerta.id];
+        else alertas[m.alerta.id] = m.alerta;
+        set({ alertas, pulso: s.pulso + 1 });
+        return;
+      }
+      case "evento": {
+        const ev = m.evento as unknown as EventoApi;
+        const lista = [ev, ...(s.eventos[m.persona_id] ?? [])].slice(0, 60);
+        set({ eventos: { ...s.eventos, [m.persona_id]: lista } });
+        return;
+      }
+      case "notificacion": {
+        if (s.usuarioId && m.usuario_id !== s.usuarioId) return;
+        set({ notificaciones: [m.notificacion, ...s.notificaciones].slice(0, 30), pulso: s.pulso + 1 });
+        return;
+      }
+      case "plano":
+        set({ plano: m.plano, pulso: s.pulso + 1 });
+        return;
+      default:
+        // recargar / reset / traslado / escenario → el socket pide un snapshot nuevo.
+        set({ pulso: s.pulso + 1 });
+    }
+  },
+}));
+
+export const ordenEstado = (e: keyof typeof ORDEN_ESTADO) => ORDEN_ESTADO[e];
+
+/** Alertas activas ordenadas: abiertas antes que reconocidas, luego severidad y antigüedad. */
+export function alertasOrdenadas(alertas: Record<string, Alerta>): Alerta[] {
+  const sev = { critica: 0, atencion: 1, info: 2 } as const;
+  return Object.values(alertas).sort(
+    (a, b) =>
+      Number(a.estado !== "abierta") - Number(b.estado !== "abierta") ||
+      sev[a.severidad] - sev[b.severidad] ||
+      a.abierta_en.localeCompare(b.abierta_en),
+  );
+}

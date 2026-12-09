@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: bateria-baja-en-gemelo
+expected_outcome: |
+  Agrega el indicador en el gemelo sin romper el presupuesto de rendimiento ni la accesibilidad: sin un <Html> de drei por residente, sin crear objetos en useFrame, respetando reduced-motion y con un equivalente fuera del canvas.

@@ -1,0 +1,125 @@
+{
+  "type": "architecture",
+  "title": "Arquitectura de Vesta Care",
+  "subtitle": "Del reloj a la pantalla en unos 2 segundos",
+  "eyebrow": "Explicador",
+  "caption": "Cada dato entra por la ingesta, pasa la guardia de consentimiento (sin permiso vigente, el dato no existe), se guarda y alimenta el motor de reglas R01–R11. Si una regla se cumple, la alerta sale por WebSocket al panel del turno y a la familia.",
+  "lang": "es",
+  "skin": "light",
+  "fonts": "system",
+  "motion": "trace",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "reloj",
+      "label": "Reloj 4G",
+      "sub": "SOS · caída · FC",
+      "kind": "input",
+      "icon": "heart",
+      "row": 0,
+      "col": 0
+    },
+    {
+      "id": "telefono",
+      "label": "Teléfono",
+      "sub": "Health Connect · HealthKit",
+      "kind": "input",
+      "icon": "phone",
+      "row": 1,
+      "col": 0
+    },
+    {
+      "id": "ingesta",
+      "label": "Ingesta",
+      "sub": "adaptadores + normalizador",
+      "tag": "API",
+      "focal": true,
+      "row": 0,
+      "col": 1
+    },
+    {
+      "id": "consent",
+      "label": "Consentimiento",
+      "sub": "guardia por alcance",
+      "kind": "security",
+      "icon": "lock",
+      "row": 1,
+      "col": 1
+    },
+    {"id":"reglas","label":"Motor de reglas","sub":"R01–R11","focal":true,"icon":"gear","row":0,"col":2},
+    {
+      "id": "db",
+      "label": "Base de datos",
+      "sub": "SQLite · eventos y alertas",
+      "kind": "store",
+      "row": 1,
+      "col": 2
+    },
+    {"id":"ws","label":"Tiempo real","sub":"WebSocket por organización","row":0,"col":3},
+    {
+      "id": "turno",
+      "label": "Panel del turno",
+      "sub": "Next.js · gemelo",
+      "kind": "external",
+      "icon": "home",
+      "row": 0,
+      "col": 4
+    },
+    {
+      "id": "familia",
+      "label": "App familia",
+      "sub": "Next.js · móvil",
+      "kind": "external",
+      "icon": "people",
+      "row": 1,
+      "col": 4
+    }
+  ],
+  "edges": [
+    ["reloj","ingesta","HTTPS / TCP","primary"],
+    ["telefono","ingesta","lote","async"],
+    ["ingesta","consent","¿permiso?"],
+    ["ingesta","reglas","evento","primary"],
+    ["reglas","db","guarda"],
+    ["reglas","ws","alerta","primary"],
+    ["ws","turno","push","primary"],
+    ["ws","familia","push"]
+  ],
+  "legend": {
+    "title": "Clave",
+    "entries": {
+      "input": {"label":"Dispositivo"},
+      "security": {"label":"Privacidad"},
+      "store": {"label":"Datos"},
+      "external": {"label":"Pantalla"},
+      "async": {"label":"En lote"},
+      "backend": {"label":"Servicio"},
+      "focal": {"label":"Clave del flujo"},
+      "primary": {"label":"Camino de una alerta"},
+      "default": {"label":"Llamada"}
+    }
+  },
+  "evidence": [
+    {
+      "id": "ingesta",
+      "file": "apps/api/vesta/ingest/pipeline.py",
+      "line": 33,
+      "note": "ingerir(): adaptador → normalizador → guardia → reglas"
+    },
+    {
+      "id": "consent",
+      "file": "apps/api/vesta/ingest/pipeline.py",
+      "line": 68,
+      "note": "sin alcance vigente el evento se descarta y se audita"
+    },
+    {
+      "id": "reglas",
+      "file": "apps/api/vesta/rules/motor.py",
+      "line": 34,
+      "note": "evaluar(): R01–R10 por evento; tick() para R08/R11"
+    },
+    {"id":"ws","file":"apps/api/vesta/routers/ws.py","line":17,"note":"/ws/orgs/{org}?token="},
+    {"id":"reloj","file":"apps/api/vesta/adapters/gcare_4g.py","line":1}
+  ],
+  "out": "../../apps/web/public/explicadores/arquitectura.html"
+}

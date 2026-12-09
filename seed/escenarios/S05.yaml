@@ -1,0 +1,22 @@
+id: S05
+nombre: "FC alta sostenida"
+modo: ELEAM
+org: org-los-aromos
+hora_virtual_inicio: "15:00"
+velocidad: 60
+duracion: "+14m"
+descripcion: "María Inés Contreras (r03) mantiene la frecuencia cardiaca sobre el umbral de ejemplo."
+criterio: "R05 de atención recién a los 10 min, no antes."
+pasos:
+  - { t: "+0s",  accion: silenciar, imei: "860000000000103" }
+  - { t: "+0m",  fuente: gcare_4g, imei: "860000000000103", type: HR, data: { bpm: 128 } }
+  - { t: "+2m",  fuente: gcare_4g, imei: "860000000000103", type: HR, data: { bpm: 131 } }
+  - { t: "+4m",  fuente: gcare_4g, imei: "860000000000103", type: HR, data: { bpm: 127 } }
+  - { t: "+6m",  fuente: gcare_4g, imei: "860000000000103", type: HR, data: { bpm: 133 } }
+  - { t: "+8m",  fuente: gcare_4g, imei: "860000000000103", type: HR, data: { bpm: 129 } }
+  - { t: "+10m", fuente: gcare_4g, imei: "860000000000103", type: HR, data: { bpm: 130 } }
+  - { t: "+12m", fuente: gcare_4g, imei: "860000000000103", type: HR, data: { bpm: 126 } }
+  - { t: "+13m", accion: reanudar, imei: "860000000000103" }
+esperado:
+  - sin_alerta_antes: { persona: r03, regla: R05_FC_ALTA, t: "+9m" }
+  - alerta: { persona: r03, regla: R05_FC_ALTA, severidad: atencion }

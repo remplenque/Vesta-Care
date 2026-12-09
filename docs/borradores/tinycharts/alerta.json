@@ -1,0 +1,16 @@
+{
+ "title": "Una noche, una alerta",
+ "checked": "Revisados todos los estados alcanzables (8 estados, 7 pasos). Las 2 reglas se cumplen.",
+ "rules": [
+  {
+   "rule": "Cada paso puede ocurrir y ninguno es un callejón",
+   "says": "Los 6 estados se alcanzan desde el inicio y desde todos se puede llegar a «resuelta».",
+   "path": "Se cumple: 6 alcanzados, ninguno atascado."
+  },
+  {
+   "rule": "Nunca se cierra sin que alguien la vea",
+   "says": "Una alerta solo se resuelve después de que una persona la tomó.",
+   "path": "Sin la guarda «alguien la vio» se rompe en 3 pasos: se levanta de noche, el reloj siente el golpe, cerrarla desde el panel sin ir."
+  }
+ ]
+}

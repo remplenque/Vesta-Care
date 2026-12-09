@@ -1,0 +1,33 @@
+[project]
+name = "vesta-care"
+version = "0.1.0"
+description = "Vesta Care: monitoreo de personas mayores con cualquier reloj (monorepo)"
+requires-python = ">=3.12,<3.13"
+dependencies = ["vesta-api", "vesta-sim"]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["apps/api", "apps/simulator"]
+
+[tool.uv.sources]
+vesta-api = { workspace = true }
+vesta-sim = { workspace = true }
+
+[dependency-groups]
+dev = ["pytest>=8.3", "pytest-asyncio>=0.25", "ruff>=0.8", "pytest-cov>=6"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["apps/api/tests", "apps/simulator/tests"]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501", "B008"]

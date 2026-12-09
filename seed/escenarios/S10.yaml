@@ -1,0 +1,18 @@
+id: S10
+nombre: "Traslado de Jorge a Los Aromos"
+modo: PUENTE
+org: org-fam-araya
+velocidad: 10
+duracion: "+10m"
+interactivo: true
+descripcion: "Jorge Araya vuelve al estado previo (vive en su casa, cuidado por Rodrigo). Rodrigo inicia el traslado y Paula lo acepta en Los Aromos."
+instrucciones:
+  - "Entra como Rodrigo Araya → Familia Araya → Trasladar, elige Residencia Los Aromos."
+  - "Entra como Paula Riquelme → Turno: acepta el traslado pendiente."
+criterio: "El historial previo es visible en Los Aromos; el consentimiento se reconfirma; Rodrigo pasa a familiar_vinculado."
+pasos:
+  - { t: "+0s", accion: preparar_traslado, persona: r01 }
+esperado:
+  - ui: "La ficha de Jorge en Los Aromos muestra su historial en Familia Araya"
+  - consentimiento: "Nueva versión reconfirmada"
+  - rol: "Rodrigo queda como familiar_vinculado con Conexión Familia"

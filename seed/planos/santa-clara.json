@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "pisos": [
+    { "id": "P1", "nombre": "Piso 1", "altura_m": 2.6 },
+    { "id": "P2", "nombre": "Piso 2", "altura_m": 2.6 }
+  ],
+  "zonas": [
+    { "id": "PAS1", "nombre": "Pasillo piso 1",  "tipo": "pasillo",    "piso": "P1", "x": 0,  "y": 7, "w": 30, "h": 2 },
+    { "id": "S101", "nombre": "Habitación 101",  "tipo": "habitacion", "piso": "P1", "x": 0,  "y": 9, "w": 6,  "h": 7, "camas": ["A","B"] },
+    { "id": "S102", "nombre": "Habitación 102",  "tipo": "habitacion", "piso": "P1", "x": 6,  "y": 9, "w": 6,  "h": 7, "camas": ["A","B"] },
+    { "id": "S103", "nombre": "Habitación 103",  "tipo": "habitacion", "piso": "P1", "x": 12, "y": 9, "w": 6,  "h": 7, "camas": ["A","B"] },
+    { "id": "S104", "nombre": "Habitación 104",  "tipo": "habitacion", "piso": "P1", "x": 18, "y": 9, "w": 6,  "h": 7, "camas": ["A","B"] },
+    { "id": "ENF",  "nombre": "Enfermería",      "tipo": "enfermeria", "piso": "P1", "x": 24, "y": 9, "w": 6,  "h": 7 },
+    { "id": "HALL", "nombre": "Hall de entrada", "tipo": "hall",       "piso": "P1", "x": 0,  "y": 0, "w": 5,  "h": 7 },
+    { "id": "COM",  "nombre": "Comedor",         "tipo": "comedor",    "piso": "P1", "x": 5,  "y": 0, "w": 10, "h": 7 },
+    { "id": "EST",  "nombre": "Sala de estar",   "tipo": "estar",      "piso": "P1", "x": 15, "y": 0, "w": 9,  "h": 7 },
+    { "id": "BAN",  "nombre": "Baños",           "tipo": "banos",      "piso": "P1", "x": 24, "y": 0, "w": 6,  "h": 7 },
+    { "id": "PAS2", "nombre": "Pasillo piso 2",  "tipo": "pasillo",    "piso": "P2", "x": 0,  "y": 7, "w": 30, "h": 2 },
+    { "id": "S201", "nombre": "Habitación 201",  "tipo": "habitacion", "piso": "P2", "x": 0,  "y": 9, "w": 6,  "h": 7, "camas": ["A","B"] },
+    { "id": "S202", "nombre": "Habitación 202",  "tipo": "habitacion", "piso": "P2", "x": 6,  "y": 9, "w": 6,  "h": 7, "camas": ["A","B"] },
+    { "id": "S203", "nombre": "Habitación 203",  "tipo": "habitacion", "piso": "P2", "x": 12, "y": 9, "w": 6,  "h": 7, "camas": ["A","B"] },
+    { "id": "BAN2", "nombre": "Baños piso 2",    "tipo": "banos",      "piso": "P2", "x": 18, "y": 9, "w": 6,  "h": 7 },
+    { "id": "EST2", "nombre": "Sala de estar 2", "tipo": "estar",      "piso": "P2", "x": 0,  "y": 0, "w": 14, "h": 7 }
+  ],
+  "beacons": [
+    { "id": "BCN-PAS1", "zona": "PAS1" }, { "id": "BCN-S101", "zona": "S101" }, { "id": "BCN-S102", "zona": "S102" },
+    { "id": "BCN-S103", "zona": "S103" }, { "id": "BCN-S104", "zona": "S104" }, { "id": "BCN-ENF", "zona": "ENF" },
+    { "id": "BCN-HALL", "zona": "HALL" }, { "id": "BCN-COM", "zona": "COM" }, { "id": "BCN-EST", "zona": "EST" },
+    { "id": "BCN-BAN", "zona": "BAN" }, { "id": "BCN-PAS2", "zona": "PAS2" }, { "id": "BCN-S201", "zona": "S201" },
+    { "id": "BCN-S202", "zona": "S202" }, { "id": "BCN-S203", "zona": "S203" }, { "id": "BCN-BAN2", "zona": "BAN2" },
+    { "id": "BCN-EST2", "zona": "EST2" }
+  ],
+  "exterior": [{ "id": "patio", "nombre": "Jardín", "x": 5, "y": -8, "w": 15, "h": 8 }]
+}

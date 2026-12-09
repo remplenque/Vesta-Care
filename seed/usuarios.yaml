@@ -1,0 +1,22 @@
+# Usuarios demo. Todos usan la contraseña "vesta1234".
+password_demo: vesta1234
+usuarios:
+  # Los Aromos
+  - { nombre: "Paula Riquelme",   email: "paula@losaromos.demo",   rol: director,  org: org-los-aromos }
+  - { nombre: "Jessica Morales",  email: "jessica@losaromos.demo", rol: cuidador,  org: org-los-aromos, turno: noche }
+  - { nombre: "Daniela Soto",     email: "daniela@losaromos.demo", rol: cuidador,  org: org-los-aromos, turno: dia }
+  # Santa Clara
+  - { nombre: "Marcelo Ibáñez",   email: "marcelo@santaclara.demo",  rol: director, org: org-santa-clara }
+  - { nombre: "Fernanda Lagos",   email: "fernanda@santaclara.demo", rol: cuidador, org: org-santa-clara, turno: noche }
+  # Familias vinculadas a residentes (B2B2C)
+  - { nombre: "Rodrigo Araya",    email: "rodrigo@familia.demo", rol: familiar_vinculado, persona: r01, parentesco: hijo,
+      conexion_familia: true, ademas: { org: org-fam-araya, rol: cuidador_principal } }
+  - { nombre: "Claudia Lillo",    email: "claudia@familia.demo", rol: familiar_vinculado, persona: r08, parentesco: hija,
+      conexion_familia: true }
+  - { nombre: "Marta Cárcamo",    email: "marta@familia.demo",   rol: familiar_vinculado, persona: r02, parentesco: hija,
+      conexion_familia: false }  # muestra la invitación a activar
+  # Modo Familia
+  - { nombre: "Carolina González",     email: "carolina@familia.demo", rol: cuidador_principal,  org: org-fam-gonzalez }
+  - { nombre: "Matías Rojas González", email: "matias@familia.demo",   rol: cuidador_secundario, org: org-fam-gonzalez }
+  - { nombre: "Felipe Pérez",          email: "felipe@familia.demo",   rol: cuidador_principal,  org: org-fam-perez }
+  - { nombre: "Patricia Muñoz",        email: "patricia@familia.demo", rol: cuidador_principal,  org: org-fam-munoz }

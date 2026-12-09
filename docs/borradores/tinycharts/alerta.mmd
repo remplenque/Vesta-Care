@@ -1,0 +1,18 @@
+---
+title: "Una noche, una alerta"
+---
+stateDiagram-v2
+  [*] --> durmiendo
+  durmiendo: Durmiendo
+  cayo: Se cayó
+  abierta: Alerta abierta
+  escalada: Escalada
+  reconocida: Reconocida
+  resuelta: Resuelta
+  durmiendo --> cayo: se levanta de noche
+  cayo --> abierta: el reloj siente el golpe
+  abierta --> reconocida: alguien la toma
+  abierta --> escalada: pasan 3 minutos [nadie la tomó]
+  escalada --> reconocida: la directora llama al turno
+  reconocida --> resuelta: resolver [alguien la vio]
+  resuelta --> [*]

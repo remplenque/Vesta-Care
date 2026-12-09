@@ -1,0 +1,19 @@
+id: S03
+nombre: "Fuga por el patio"
+modo: ELEAM
+org: org-los-aromos
+hora_virtual_inicio: "16:20"
+velocidad: 10
+duracion: "+6m"
+descripcion: "Luis Cárcamo (r02, riesgo de fuga) sale al patio y luego cruza la geocerca."
+criterio: "R03_FUGA crítica; la última posición aparece en el mini-mapa."
+pasos:
+  - { t: "+0s",  accion: silenciar, imei: "860000000000102" }
+  - { t: "+0s",  fuente: gcare_4g, imei: "860000000000102", type: LOC, pos_m: [-10, 2], acc_m: 8 }
+  - { t: "+60s", fuente: gcare_4g, imei: "860000000000102", type: LOC, pos_m: [-4, -8], acc_m: 8 }
+  - { t: "+120s", fuente: gcare_4g, imei: "860000000000102", type: LOC, pos_m: [-18, -30], acc_m: 10 }
+  - { t: "+180s", fuente: gcare_4g, imei: "860000000000102", type: LOC, pos_m: [-30, -55], acc_m: 10 }
+  - { t: "+240s", fuente: gcare_4g, imei: "860000000000102", type: LOC, pos_m: [-42, -88], acc_m: 12 }
+esperado:
+  - alerta: { persona: r02, regla: R03_FUGA, severidad: critica, zona: fuera }
+  - ui: "El mini-mapa muestra la última posición fuera de la geocerca"

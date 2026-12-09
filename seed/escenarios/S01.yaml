@@ -1,0 +1,13 @@
+id: S01
+nombre: "Día normal"
+modo: ELEAM
+org: org-los-aromos
+hora_virtual_inicio: "10:00"
+velocidad: 60
+duracion: "+60m"
+descripcion: "El generador base corre solo. Los residentes van al comedor, a la sala de estar y vuelven a su habitación."
+criterio: "0 alertas críticas en 1 h virtual a x60; el plano queda en verde."
+pasos: []
+esperado:
+  - criticas_nuevas: 0
+  - ui: "La cola dice «Todo en calma» y el plano está en verde"

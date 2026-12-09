@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "pisos": [{ "id": "P1", "nombre": "Piso 1", "altura_m": 2.6 }],
+  "zonas": [
+    { "id": "PAS", "nombre": "Pasillo",        "tipo": "pasillo",    "piso": "P1", "x": 0,  "y": 7, "w": 33, "h": 2 },
+    { "id": "H1",  "nombre": "Habitación 1",   "tipo": "habitacion", "piso": "P1", "x": 0,  "y": 9, "w": 6,  "h": 7, "camas": ["A","B"] },
+    { "id": "H2",  "nombre": "Habitación 2",   "tipo": "habitacion", "piso": "P1", "x": 6,  "y": 9, "w": 6,  "h": 7, "camas": ["A","B"] },
+    { "id": "H3",  "nombre": "Habitación 3",   "tipo": "habitacion", "piso": "P1", "x": 12, "y": 9, "w": 6,  "h": 7, "camas": ["A","B"] },
+    { "id": "H4",  "nombre": "Habitación 4",   "tipo": "habitacion", "piso": "P1", "x": 18, "y": 9, "w": 6,  "h": 7, "camas": ["A","B"] },
+    { "id": "H5",  "nombre": "Habitación 5",   "tipo": "habitacion", "piso": "P1", "x": 24, "y": 9, "w": 3,  "h": 7, "camas": ["A"] },
+    { "id": "H6",  "nombre": "Habitación 6",   "tipo": "habitacion", "piso": "P1", "x": 27, "y": 9, "w": 3,  "h": 7, "camas": ["A"] },
+    { "id": "H8",  "nombre": "Habitación 8",   "tipo": "habitacion", "piso": "P1", "x": 30, "y": 9, "w": 3,  "h": 7, "camas": ["A"] },
+    { "id": "HALL","nombre": "Hall de entrada","tipo": "hall",       "piso": "P1", "x": 0,  "y": 0, "w": 5,  "h": 7 },
+    { "id": "COM", "nombre": "Comedor",        "tipo": "comedor",    "piso": "P1", "x": 5,  "y": 0, "w": 8,  "h": 7 },
+    { "id": "EST", "nombre": "Sala de estar",  "tipo": "estar",      "piso": "P1", "x": 13, "y": 0, "w": 7,  "h": 7 },
+    { "id": "ENF", "nombre": "Enfermería",     "tipo": "enfermeria", "piso": "P1", "x": 20, "y": 0, "w": 4,  "h": 7 },
+    { "id": "BAN", "nombre": "Baños",          "tipo": "banos",      "piso": "P1", "x": 24, "y": 0, "w": 3,  "h": 7 },
+    { "id": "H7",  "nombre": "Habitación 7",   "tipo": "habitacion", "piso": "P1", "x": 27, "y": 0, "w": 6,  "h": 7, "camas": ["A","B"] }
+  ],
+  "beacons": [],
+  "exterior": [{ "id": "patio", "nombre": "Patio", "x": 5, "y": -8, "w": 15, "h": 8 }]
+}

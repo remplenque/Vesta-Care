@@ -1,0 +1,210 @@
+@import "tailwindcss";
+
+/* ───────────────────────── Tokens Vesta (fuente de verdad: docs/DISENO_SISTEMA.md) ─────────────────────────
+   Contrastes verificados contra blanco (WCAG). No cambiar valores sin volver a verificar.
+   Modo oscuro: fuera del MVP; basta con redefinir estas variables bajo [data-theme="dark"]. */
+:root {
+  /* Base */
+  --bg: #ffffff;
+  --surface: #fafaf8;
+  --surface-2: #f3f2ef;
+  --border: #e7e5e0;
+  --border-strong: #d6d3cc;
+
+  /* Texto */
+  --text: #1f2328;
+  --text-muted: #5f6672;
+  --text-subtle: #696e78; /* 4,57:1 sobre surface-2; antes #8a8f98 (3,3:1) no pasaba AA en texto chico */
+
+  /* Acento: lavanda humo */
+  --accent-50: #f6f4fb;
+  --accent-100: #eeebf6;
+  --accent-200: #dcd6ec;
+  --accent-300: #b9b0d6;
+  --accent-500: #7c6fae;
+  --accent-600: #6a5d9c;
+  --accent-700: #574b85;
+
+  /* Estados */
+  --ok: #4a6b5b;
+  --ok-bg: #eaf1ed;
+  --ok-dot: #7fa393;
+  --warn: #8a5a17;
+  --warn-bg: #fbf1e2;
+  --warn-dot: #d9a35b;
+  --crit: #9e4744;
+  --crit-bg: #fbeae9;
+  --crit-dot: #d46a6a;
+  --nodata: #5f6672;
+  --nodata-bg: #f1f1ef;
+  --info: var(--accent-700);
+  --info-bg: var(--accent-50);
+
+  /* Gemelo (tonos casi blancos por tipo de zona) */
+  --zona-habitacion: #f4f2f8;
+  --zona-comun: #f2f5f3;
+  --zona-enfermeria: #f7f3ee;
+  --zona-pasillo: #fafaf8;
+  --zona-patio: #e9efe6;
+  --zona-hall: #f6f5f2;
+  --gemelo-muro: #ffffff;
+  --gemelo-base: #f1efea;
+  --gemelo-arbol: #d3ddd0;
+  /* Caras en sombra de la maqueta de marca (OG): lado izquierdo y derecho de cada volumen */
+  --gemelo-muro-izq: #e6e3ec;
+  --gemelo-muro-der: #d9d5e2;
+  --gemelo-base-izq: #e4e0d8;
+  --gemelo-base-der: #d8d3c9;
+  --gemelo-base-junta: #e2ddd3;
+  --gemelo-losa: #fbfaf7;
+  --gemelo-losa-izq: #ebe7df;
+  --gemelo-losa-der: #dfdad0;
+  --gemelo-arbol-sombra: #cbd3c5;
+  --gemelo-arbol-tronco: #b9ad9c;
+  --gemelo-arbol-copa: #e1e8de;
+
+  /* Forma y profundidad */
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --shadow-1: 0 1px 2px rgba(31, 35, 40, 0.04), 0 1px 1px rgba(31, 35, 40, 0.03);
+  --shadow-2: 0 4px 16px rgba(31, 35, 40, 0.06), 0 1px 3px rgba(31, 35, 40, 0.04);
+  --shadow-focus: 0 0 0 3px var(--accent-200);
+
+  /* Movimiento */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --dur-slow: 320ms;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-text: var(--text);
+  --color-muted: var(--text-muted);
+  --color-subtle: var(--text-subtle);
+  --color-accent-50: var(--accent-50);
+  --color-accent-100: var(--accent-100);
+  --color-accent-200: var(--accent-200);
+  --color-accent-300: var(--accent-300);
+  --color-accent-500: var(--accent-500);
+  --color-accent-600: var(--accent-600);
+  --color-accent-700: var(--accent-700);
+  --color-ok: var(--ok);
+  --color-ok-bg: var(--ok-bg);
+  --color-ok-dot: var(--ok-dot);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-warn-dot: var(--warn-dot);
+  --color-crit: var(--crit);
+  --color-crit-bg: var(--crit-bg);
+  --color-crit-dot: var(--crit-dot);
+  --color-nodata: var(--nodata);
+  --color-nodata-bg: var(--nodata-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+  --color-white: #ffffff;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+  --shadow-1: var(--shadow-1);
+  --shadow-2: var(--shadow-2);
+  --shadow-focus: var(--shadow-focus);
+  --ease-vesta: var(--ease);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  /* Escala tipográfica (sección 3 del prompt de diseño) */
+  --text-display: 36px;
+  --text-display--line-height: 44px;
+  --text-h1: 28px;
+  --text-h1--line-height: 36px;
+  --text-h2: 22px;
+  --text-h2--line-height: 30px;
+  --text-h3: 18px;
+  --text-h3--line-height: 26px;
+  --text-body: 16px;
+  --text-body--line-height: 24px;
+  --text-small: 14px;
+  --text-small--line-height: 20px;
+  --text-caption: 13px;
+  --text-caption--line-height: 18px;
+  --text-metric: 32px;
+  --text-metric--line-height: 36px;
+
+  --animate-respira: respira 2.4s var(--ease) infinite;
+  --animate-pulso: pulso 1.6s var(--ease) infinite;
+  --animate-entra: entra var(--dur-slow) var(--ease) both;
+}
+
+@keyframes respira {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.82); }
+}
+@keyframes pulso {
+  0% { opacity: 0.5; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.8); }
+}
+@keyframes entra-lateral {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes entra {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@layer base {
+  html {
+    color: var(--text);
+    background: var(--surface);
+    font-feature-settings: "cv11";
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* Sin la espera de doble toque en controles táctiles; títulos sin viudas. */
+  a, button, input, select, textarea, label, [role="button"] {
+    touch-action: manipulation;
+  }
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+  body {
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 24px;
+  }
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+    /* Plus Jakarta Sans trae un espacio angosto: con tracking negativo las palabras se pegan. */
+    word-spacing: 0.08em;
+  }
+  :focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+    border-radius: var(--radius-sm);
+  }
+  ::selection { background: var(--accent-200); }
+  .tnum { font-variant-numeric: tabular-nums; }
+}
+
+/* prefers-reduced-motion: sin pulsos ni respiración; las alertas usan un borde fijo. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  .pulso-fijo { box-shadow: 0 0 0 3px var(--crit-dot); }
+}

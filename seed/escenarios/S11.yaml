@@ -1,0 +1,19 @@
+id: S11
+nombre: "Recorrido con beacons"
+modo: PRO
+org: org-santa-clara
+hora_virtual_inicio: "12:50"
+velocidad: 10
+duracion: "+9m"
+descripcion: "Gladys Espinoza (s03) sale de su habitación al comedor y vuelve. Los beacons ubican la zona."
+criterio: "El marcador se mueve de S102 al comedor y vuelve."
+pasos:
+  - { t: "+0s",  accion: silenciar, imei: "860000000000303" }
+  - { t: "+0s",  fuente: gcare_4g, imei: "860000000000303", type: LOC, beacon: BCN-S102 }
+  - { t: "+60s", fuente: gcare_4g, imei: "860000000000303", type: LOC, beacon: BCN-PAS1 }
+  - { t: "+120s", fuente: gcare_4g, imei: "860000000000303", type: LOC, beacon: BCN-COM }
+  - { t: "+6m",  fuente: gcare_4g, imei: "860000000000303", type: LOC, beacon: BCN-PAS1 }
+  - { t: "+7m",  fuente: gcare_4g, imei: "860000000000303", type: LOC, beacon: BCN-S102 }
+  - { t: "+8m",  accion: reanudar, imei: "860000000000303" }
+esperado:
+  - zona_secuencia: { persona: s03, zonas: [S102, PAS1, COM, PAS1, S102] }

@@ -1,0 +1,14 @@
+id: S09
+nombre: "SOS de Elena"
+modo: FAMILIA
+org: org-fam-munoz
+velocidad: 10
+duracion: "+3m"
+descripcion: "Elena Muñoz aprieta el botón SOS de su reloj 4G en su casa."
+criterio: "Alerta crítica a Patricia con ubicación."
+pasos:
+  - { t: "+5s", fuente: generic_4g, imei: "860000000000511", cmd: AL, alarma: SOS, pos_m: [6, -4] }
+  - { t: "+8s", fuente: generic_4g, imei: "860000000000511", cmd: bphrt, bpm: 98 }
+esperado:
+  - alerta: { persona: f03, regla: R01_SOS, severidad: critica }
+  - ui: "La tarjeta de Elena dice «Necesita ayuda» con «Llamar a Elena» y «Ver ubicación»"

@@ -1,0 +1,11 @@
+# Intervalos y ventanas del motor de alertas (sección 9 de la spec).
+# Son configurables: el código los lee de aquí, nunca los hardcodea.
+ventana_fc_sostenida_min: 10        # R05 / R06
+lecturas_spo2_seguidas: 2           # R07
+noche_desde: "22:00"                # R03 / R10
+noche_hasta: "07:00"
+fuera_muneca_noche_min: 60          # R10
+inactividad_desde: "09:00"          # R11
+inactividad_hasta: "13:00"
+escalamiento_min: 3                 # alerta crítica sin reconocer -> director
+tick_segundos_reales: 0.5           # frecuencia del vigilante de reglas temporales

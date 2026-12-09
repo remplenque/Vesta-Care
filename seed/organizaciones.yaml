@@ -1,0 +1,39 @@
+# Todos los nombres, direcciones y coordenadas son FICTICIOS.
+organizaciones:
+  - id: org-los-aromos
+    tipo: ELEAM
+    nombre: "Residencia Los Aromos"
+    plan: eleam_base
+    sitio: { nombre: "Los Aromos", comuna: "Ñuñoa", direccion_ficticia: "Av. Los Aromos 1234",
+             lat: -33.45600, lon: -70.59700, geocerca: { tipo: circulo, radio_m: 45 }, plano: los-aromos.json }
+  - id: org-santa-clara
+    tipo: ELEAM
+    nombre: "Casa de Reposo Santa Clara"
+    plan: eleam_pro
+    sitio: { nombre: "Santa Clara", comuna: "Viña del Mar", direccion_ficticia: "Calle Quillota 880",
+             lat: -33.02450, lon: -71.55180, geocerca: { tipo: circulo, radio_m: 40 }, plano: santa-clara.json }
+  - id: org-fam-gonzalez
+    tipo: FAMILIA
+    nombre: "Familia González"
+    plan: familia_gratis
+    sitio: { nombre: "Casa de Rosa", comuna: "Puente Alto", direccion_ficticia: "Pasaje Los Copihues 77",
+             lat: -33.61172, lon: -70.57581, geocerca: { tipo: circulo, radio_m: 60 } }
+  - id: org-fam-perez
+    tipo: FAMILIA
+    nombre: "Familia Pérez"
+    plan: familia_plus
+    sitio: { nombre: "Casa de Hernán", comuna: "La Florida", direccion_ficticia: "Calle El Roble 2210",
+             lat: -33.52271, lon: -70.59862, geocerca: { tipo: circulo, radio_m: 60 } }
+  - id: org-fam-munoz
+    tipo: FAMILIA
+    nombre: "Familia Muñoz"
+    plan: familia_plus
+    sitio: { nombre: "Casa de Elena", comuna: "Concepción", direccion_ficticia: "Av. Los Carrera 455",
+             lat: -36.82700, lon: -73.05030, geocerca: { tipo: circulo, radio_m: 60 } }
+  - id: org-fam-araya
+    tipo: FAMILIA
+    nombre: "Familia Araya"
+    plan: familia_plus
+    sitio: { nombre: "Ex casa de Jorge", comuna: "Macul", direccion_ficticia: "Calle Las Acacias 318",
+             lat: -33.48550, lon: -70.59900, geocerca: { tipo: circulo, radio_m: 60 } }
+    nota: "Jorge se trasladó a Los Aromos; se usa para demostrar el historial previo y el escenario S10"

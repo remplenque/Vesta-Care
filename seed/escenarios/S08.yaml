@@ -1,0 +1,19 @@
+id: S08
+nombre: "Sale y vuelve"
+modo: FAMILIA
+org: org-fam-perez
+hora_virtual_inicio: "10:40"
+velocidad: 60
+duracion: "+100m"
+descripcion: "Hernán Pérez sale de su casa con el iPhone y vuelve casi dos horas después."
+criterio: "Estado «Afuera desde 10:42» y luego «En casa»."
+pasos:
+  - { t: "+0s",  accion: silenciar, device_id: "hk-hernan-perez" }
+  - { t: "+0s",  fuente: healthkit, device_id: "hk-hernan-perez", retraso_min: 0, lote: { fc: 72, ubicacion: casa } }
+  - { t: "+7m",  fuente: healthkit, device_id: "hk-hernan-perez", retraso_min: 5, lote: { fc: 88, pasos: 640, ubicacion: { pos_m: [180, 240] } } }
+  - { t: "+40m", fuente: healthkit, device_id: "hk-hernan-perez", retraso_min: 6, lote: { fc: 84, pasos: 1900, ubicacion: { pos_m: [420, 610] } } }
+  - { t: "+97m", fuente: healthkit, device_id: "hk-hernan-perez", retraso_min: 2, lote: { fc: 76, pasos: 820, ubicacion: casa } }
+  - { t: "+99m", accion: reanudar, device_id: "hk-hernan-perez" }
+esperado:
+  - ui: "Afuera desde 10:42"
+  - ui_luego: "En casa"

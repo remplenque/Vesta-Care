@@ -1,0 +1,10 @@
+# VALORES DE DEMOSTRACIÓN. No son recomendaciones clínicas.
+# En producción los define un profesional de salud para cada persona.
+fc_alta_bpm: 120
+fc_baja_bpm: 45
+spo2_atencion_pct: 92
+spo2_critica_pct: 88
+sin_datos_min_4g: 30
+sin_datos_min_consumo: 180
+bateria_info_pct: 15
+bateria_atencion_pct: 5

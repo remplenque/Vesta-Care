@@ -1,0 +1,139 @@
+"use client";
+import { Mail, UserPlus } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useState } from "react";
+import { api, ErrorApi } from "@/lib/api";
+import { avisar } from "@/lib/avisos";
+import { ROL_TEXTO } from "@/lib/formato";
+import { useVivo } from "@/lib/vivo";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Campo, Input, Select } from "@/components/ui/campo";
+
+interface Miembros {
+  miembros: { id: string; nombre: string; email: string; rol: string }[];
+  vinculados: { id: string; nombre: string; parentesco: string | null; persona_nombre: string }[];
+  invitaciones: { id: string; email: string; nombre: string; rol: string; estado: string; creada_en: string }[];
+  max_cuidadores: number | null;
+}
+
+export default function Circulo() {
+  const { org } = useParams<{ org: string }>();
+  const rol = useVivo((s) => s.rol);
+  const { data, refetch } = useQuery({ queryKey: ["miembros", org], queryFn: () => api<Miembros>(`orgs/${org}/miembros`) });
+  const [abierto, setAbierto] = useState(false);
+  const [form, setForm] = useState({ nombre: "", email: "", rol: "cuidador_secundario" });
+  const [error, setError] = useState<{ texto: string; plan?: boolean } | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const puedeInvitar = rol === "cuidador_principal";
+  const enviar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setOcupado(true);
+    setError(null);
+    try {
+      await api(`orgs/${org}/invitaciones`, { method: "POST", json: form });
+      avisar(`Invitación lista para ${form.nombre || form.email}. En la demo no se envía correo.`);
+      setAbierto(false);
+      setForm({ nombre: "", email: "", rol: "cuidador_secundario" });
+      refetch();
+    } catch (err) {
+      setError({ texto: (err as Error).message, plan: err instanceof ErrorApi && err.status === 402 });
+    } finally {
+      setOcupado(false);
+    }
+  };
+  const n = data?.miembros.length ?? 0;
+  return (
+    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-5 p-4 pb-28 sm:p-6 sm:pb-10">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-display text-h1 font-bold">Círculo de cuidado</h1>
+          <p className="mt-1 text-body text-muted">Quienes reciben las alertas y pueden ver cómo está.</p>
+        </div>
+        {puedeInvitar && (
+          <Button onClick={() => setAbierto(true)}>
+            <UserPlus aria-hidden /> Invitar
+          </Button>
+        )}
+      </header>
+      {data?.max_cuidadores != null && (
+        <p className="tnum text-small text-muted">
+          {n} de {data.max_cuidadores} cuidadores en tu plan.
+        </p>
+      )}
+      <ul className="flex flex-col gap-2">
+        {data?.miembros.map((m) => (
+          <li key={m.id} className="flex items-center gap-3 rounded-lg border border-border bg-bg px-4 py-3">
+            <span className="grid size-10 place-items-center rounded-full bg-accent-100 text-small font-semibold text-accent-700">
+              {m.nombre
+                .split(" ")
+                .map((x) => x[0])
+                .slice(0, 2)
+                .join("")}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-body font-medium">{m.nombre}</span>
+              <span className="block text-small text-muted">{ROL_TEXTO[m.rol] ?? m.rol}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {!!data?.invitaciones.length && (
+        <section aria-labelledby="inv-t">
+          <h2 id="inv-t" className="mb-2 text-h3 font-semibold">
+            Invitaciones
+          </h2>
+          <ul className="flex flex-col gap-2">
+            {data.invitaciones.map((i) => (
+              <li key={i.id} className="flex items-center gap-3 rounded-lg border border-dashed border-border-strong bg-bg px-4 py-3 text-small">
+                <Mail aria-hidden className="size-4 text-muted" />
+                <span className="flex-1">
+                  {i.nombre || i.email} · {ROL_TEXTO[i.rol] ?? i.rol}
+                </span>
+                <span className="text-muted">{i.estado === "pendiente" ? "Pendiente" : i.estado}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <Dialog open={abierto} onOpenChange={setAbierto}>
+        <DialogContent titulo="Invitar a tu círculo" descripcion="Recibirá un enlace para unirse. Puedes quitarle el acceso cuando quieras.">
+          <form onSubmit={enviar} className="flex flex-col gap-4">
+            <Campo etiqueta="Nombre">{(p) => <Input {...p} value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} autoComplete="name" />}</Campo>
+            <Campo etiqueta="Correo">
+              {(p) => <Input {...p} type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email" />}
+            </Campo>
+            <Campo etiqueta="Rol">
+              {(p) => (
+                <Select {...p} value={form.rol} onChange={(e) => setForm({ ...form, rol: e.target.value })}>
+                  <option value="cuidador_secundario">Cuidador de apoyo · ve y recibe alertas</option>
+                  <option value="cuidador_principal">Cuidador principal · además gestiona</option>
+                </Select>
+              )}
+            </Campo>
+            {error && (
+              <div role="alert" className="rounded-md border border-warn/25 bg-warn-bg p-3 text-small">
+                <p className="text-text">{error.texto}</p>
+                {error.plan && (
+                  <Link href={`/familia/${org}/planes`} className="mt-1 inline-block font-medium text-accent-700 underline">
+                    Ver Familia Plus
+                  </Link>
+                )}
+              </div>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setAbierto(false)}>
+                Cancelar
+              </Button>
+              <Button type="submit" loading={ocupado}>
+                Enviar invitación
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

@@ -1,0 +1,19 @@
+id: S04
+nombre: "Reloj descargado"
+modo: ELEAM
+org: org-los-aromos
+hora_virtual_inicio: "11:00"
+velocidad: 60
+duracion: "+45m"
+descripcion: "El reloj de Ramón Fuentealba (r07) se va descargando hasta apagarse."
+criterio: "R09 y después R08; marcador gris punteado."
+pasos:
+  - { t: "+0s",  accion: silenciar, imei: "860000000000107" }
+  - { t: "+0s",  fuente: gcare_4g, imei: "860000000000107", type: BATT, data: { pct: 14 } }
+  - { t: "+5m",  fuente: gcare_4g, imei: "860000000000107", type: HR, data: { bpm: 72 } }
+  - { t: "+8m",  fuente: gcare_4g, imei: "860000000000107", type: BATT, data: { pct: 4 } }
+  - { t: "+9m",  fuente: gcare_4g, imei: "860000000000107", type: HB, data: {} }
+esperado:
+  - alerta: { persona: r07, regla: R09_BATERIA, severidad: atencion }  # abre en info bajo 15 % y sube a atención bajo 5 %
+  - alerta: { persona: r07, regla: R08_SIN_DATOS, severidad: atencion }
+  - ui: "El marcador de Ramón queda gris con borde punteado"

@@ -1,0 +1,604 @@
+"""Estado en vivo (sección 4.2): snapshot en memoria por organización y difusión por WebSocket.
+
+Es la fuente de verdad "rápida" de la UI: última ubicación, signos, batería, alertas activas. Se arma desde
+la base al iniciar (`cargar`) y se mantiene con cada evento aceptado. El filtrado por rol (sección 7) se
+hace aquí, en el servidor, antes de enviar cualquier cosa.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+import uuid
+from collections import OrderedDict, deque
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from vesta_sim import geo
+
+from ..core.config import plan as plan_cfg
+from ..core.config import umbrales_default
+from ..core.tiempo import ahora, tz_local
+from ..domain.catalogo import (
+    CAPACIDADES,
+    FUENTE_INFO,
+    FUENTES_4G,
+    REGLAS,
+    ROL_VINCULADO,
+    ROLES_ELEAM,
+    SEVERIDAD_ORDEN,
+)
+from ..domain.models import (
+    Alerta,
+    Consentimiento,
+    Dispositivo,
+    Evento,
+    Membresia,
+    Organizacion,
+    PersonaMayor,
+    Plano,
+    Sitio,
+    Usuario,
+    VinculoFamiliar,
+)
+
+log = logging.getLogger("vesta.vivo")
+
+
+def iso(t: datetime | None) -> str | None:
+    return t.isoformat() if t else None
+
+
+@dataclass
+class OrgInfo:
+    id: uuid.UUID
+    slug: str
+    tipo: str
+    nombre: str
+    plan: str
+    sitio_id: uuid.UUID
+    sitio_nombre: str
+    comuna: str
+    lat: float
+    lon: float
+    geocerca: dict[str, Any]
+    plano: dict[str, Any] | None
+    beacons: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def es_eleam(self) -> bool:
+        return self.tipo == "ELEAM"
+
+    @property
+    def usa_beacons(self) -> bool:
+        return bool(plan_cfg(self.plan).get("beacons"))
+
+    @property
+    def tiempo_real(self) -> bool:
+        """familia_gratis no recibe en vivo las alertas no críticas (D-011)."""
+        return bool(plan_cfg(self.plan).get("alertas_tiempo_real", True))
+
+    def resumen(self) -> dict[str, Any]:
+        return {
+            "id": str(self.id), "slug": self.slug, "tipo": self.tipo, "nombre": self.nombre, "plan": self.plan,
+            "sitio": {"id": str(self.sitio_id), "nombre": self.sitio_nombre, "comuna": self.comuna, "lat": self.lat,
+                      "lon": self.lon, "geocerca": self.geocerca},
+        }
+
+
+@dataclass
+class Vinculo:
+    usuario_id: uuid.UUID
+    persona_id: uuid.UUID
+    parentesco: str
+    conexion_familia_activa: bool
+    recibe_criticas: bool
+
+
+@dataclass
+class PersonaVivo:
+    id: uuid.UUID
+    org_id: uuid.UUID
+    ref: str | None
+    nombres: str
+    apellidos: str
+    edad: int
+    habitacion: str | None
+    cama: str | None
+    movilidad: str
+    flags: list[str]
+    umbrales_override: dict[str, Any] | None
+    iniciales: str
+    # dispositivo
+    dispositivo_id: uuid.UUID | None = None
+    fuente: str | None = None
+    id_externo: str | None = None
+    modelo: str | None = None
+    # consentimiento vigente
+    consentimiento_id: uuid.UUID | None = None
+    alcances: set[str] = field(default_factory=set)
+    # dinámico
+    zona: str | None = None
+    lat: float | None = None
+    lon: float | None = None
+    precision_m: float | None = None
+    pos_ts: datetime | None = None
+    en_sitio: bool | None = None
+    afuera_desde: datetime | None = None
+    fc: float | None = None
+    fc_ts: datetime | None = None
+    spo2: float | None = None
+    spo2_ts: datetime | None = None
+    pasos_hoy: int = 0
+    pasos_dia: date | None = None
+    sueno_min: float | None = None
+    sueno_ts: datetime | None = None
+    bateria: int | None = None
+    en_muneca: bool | None = None
+    ultima_senal: datetime | None = None  # recibido_en más reciente (¿el reloj habla?)
+    ultimo_dato: datetime | None = None  # ts más reciente (¿de cuándo es lo último que sabemos?)
+    latencia_s: float | None = None
+    sin_datos: bool = False
+    # memoria de reglas
+    fc_alta_desde: datetime | None = None
+    fc_baja_desde: datetime | None = None
+    spo2_bajas: int = 0
+    fuera_muneca_desde: datetime | None = None
+    r11_evaluado: date | None = None
+
+    @property
+    def monitoreado(self) -> bool:
+        return self.dispositivo_id is not None and self.consentimiento_id is not None
+
+    @property
+    def nombre_corto(self) -> str:
+        return f"{self.nombres.split()[0]} {self.apellidos.split()[0]}"
+
+    def umbral(self, clave: str) -> float:
+        if self.umbrales_override and clave in self.umbrales_override:
+            return float(self.umbrales_override[clave])
+        return float(umbrales_default()[clave])
+
+
+@dataclass
+class Suscriptor:
+    usuario_id: uuid.UUID
+    org_id: uuid.UUID
+    rol: str
+    cola: asyncio.Queue
+    personas: set[uuid.UUID] | None = None  # None = todas las de la org
+
+    @property
+    def vinculado(self) -> bool:
+        return self.rol == ROL_VINCULADO
+
+
+class EstadoVivo:
+    def __init__(self) -> None:
+        self.orgs: dict[uuid.UUID, OrgInfo] = {}
+        self.org_por_slug: dict[str, uuid.UUID] = {}
+        self.personas: dict[uuid.UUID, PersonaVivo] = {}
+        self.dispositivos: dict[tuple[str, str], tuple[uuid.UUID, uuid.UUID | None]] = {}
+        self.alertas: dict[uuid.UUID, dict[str, Any]] = {}  # activas (abierta | reconocida)
+        self.vinculos: list[Vinculo] = []
+        self.directores: dict[uuid.UUID, set[uuid.UUID]] = {}
+        self.usuarios: dict[uuid.UUID, str] = {}
+        self.suscriptores: list[Suscriptor] = []
+        self.pendientes: list[tuple[uuid.UUID | None, dict[str, Any], uuid.UUID | None]] = []
+        self.vistos: OrderedDict[tuple[str, str], None] = OrderedDict()
+        self.log_crudo: deque[dict[str, Any]] = deque(maxlen=200)
+        self.latencias: dict[str, deque[float]] = {}
+        self.demo_subs: list[asyncio.Queue] = []
+        self.cargado = False
+
+    # ------------------------------------------------------------------ carga
+    async def cargar(self, s: AsyncSession) -> None:
+        conservar = (self.suscriptores, self.demo_subs, self.log_crudo, self.latencias)
+        self.__init__()  # type: ignore[misc]
+        self.suscriptores, self.demo_subs, self.log_crudo, self.latencias = conservar
+        planos = {p.sitio_id: p.json for p in (await s.execute(select(Plano))).scalars()}
+        for o, si in (await s.execute(select(Organizacion, Sitio).join(Sitio, Sitio.organizacion_id == Organizacion.id))).all():
+            plano = planos.get(si.id)
+            beacons = {b["id"]: b["zona"] for b in (plano or {}).get("beacons", [])}
+            self.orgs[o.id] = OrgInfo(o.id, o.slug, o.tipo, o.nombre, o.plan, si.id, si.nombre, si.comuna, si.lat, si.lon,
+                                      si.geocerca, plano, beacons)
+            self.org_por_slug[o.slug] = o.id
+        self.usuarios = {u.id: u.nombre for u in (await s.execute(select(Usuario))).scalars()}
+        for m in (await s.execute(select(Membresia).where(Membresia.rol == "director"))).scalars():
+            self.directores.setdefault(m.organizacion_id, set()).add(m.usuario_id)
+        self.vinculos = [
+            Vinculo(v.usuario_id, v.persona_id, v.parentesco, v.conexion_familia_activa, v.recibe_criticas)
+            for v in (await s.execute(select(VinculoFamiliar))).scalars()
+        ]
+        for p in (await s.execute(select(PersonaMayor))).scalars():
+            self.personas[p.id] = PersonaVivo(
+                id=p.id, org_id=p.organizacion_id, ref=p.ref_demo, nombres=p.nombres, apellidos=p.apellidos, edad=p.edad,
+                habitacion=p.habitacion_id, cama=p.cama, movilidad=p.movilidad, flags=list(p.flags_cuidado or []),
+                umbrales_override=p.umbrales_override, iniciales=p.foto_avatar,
+            )
+        for d in (await s.execute(select(Dispositivo))).scalars():
+            self.dispositivos[(d.fuente, d.id_externo)] = (d.id, d.persona_id)
+            p = self.personas.get(d.persona_id) if d.persona_id else None
+            if p:
+                p.dispositivo_id, p.fuente, p.id_externo, p.modelo = d.id, d.fuente, d.id_externo, d.modelo_ficticio
+                p.ultima_senal, p.bateria, p.en_muneca = d.ultima_senal, d.bateria, d.en_muneca
+                p.sin_datos = d.estado == "sin_datos"
+        for c in (await s.execute(select(Consentimiento).where(Consentimiento.reemplazado_en.is_(None),
+                                                                Consentimiento.revocado_en.is_(None)))).scalars():
+            p = self.personas.get(c.persona_id)
+            if p:
+                p.consentimiento_id, p.alcances = c.id, set(c.alcances)
+        for p in self.personas.values():
+            await self._cargar_dinamico(s, p)
+        for a in (await s.execute(select(Alerta).where(Alerta.estado != "resuelta"))).scalars():
+            self.alertas[a.id] = self.alerta_dict(a)
+        self.cargado = True
+
+    async def _ultimo(self, s: AsyncSession, pid: uuid.UUID, *subtipos: str) -> Evento | None:
+        q = select(Evento).where(Evento.persona_id == pid, Evento.subtipo.in_(subtipos)).order_by(Evento.ts.desc()).limit(1)
+        return (await s.execute(q)).scalar_one_or_none()
+
+    async def _cargar_dinamico(self, s: AsyncSession, p: PersonaVivo) -> None:
+        if p.dispositivo_id is None:
+            return
+        if e := await self._ultimo(s, p.id, "fc"):
+            p.fc, p.fc_ts = e.valor, e.ts
+        if e := await self._ultimo(s, p.id, "spo2"):
+            p.spo2, p.spo2_ts = e.valor, e.ts
+        if e := await self._ultimo(s, p.id, "sueno_min"):
+            p.sueno_min, p.sueno_ts = e.valor, e.ts
+        if e := await self._ultimo(s, p.id, "gps", "zona_beacon", "entra_geocerca", "sale_geocerca"):
+            p.zona, p.lat, p.lon, p.precision_m, p.pos_ts = e.zona, e.lat, e.lon, e.precision_m, e.ts
+            org = self.orgs[p.org_id]
+            if e.lat is not None and e.lon is not None:
+                p.en_sitio = geo.dentro_geocerca(org.geocerca, org.lat, org.lon, e.lat, e.lon)
+            else:
+                p.en_sitio = e.zona != "fuera"
+            if p.en_sitio is False and (sale := await self._ultimo(s, p.id, "sale_geocerca")):
+                p.afuera_desde = sale.ts
+        if p.zona is None:
+            p.zona = self._zona_por_defecto(p)
+        if p.en_muneca is False and (e := await self._ultimo(s, p.id, "fuera_muneca")):
+            p.fuera_muneca_desde = e.ts
+        ult = (await s.execute(select(func.max(Evento.ts)).where(Evento.persona_id == p.id))).scalar_one_or_none()
+        p.ultimo_dato = _aware(ult)
+        if (e := await self._ultimo_evento(s, p.id)) is not None:
+            ts_max = (await s.execute(select(func.max(Evento.ts)).where(
+                Evento.persona_id == p.id, Evento.recibido_en == e.recibido_en))).scalar_one()
+            p.latencia_s = max(0.0, (e.recibido_en - _aware(ts_max)).total_seconds())
+        await self.recalcular_pasos(s, p)
+
+    async def _ultimo_evento(self, s: AsyncSession, pid: uuid.UUID) -> Evento | None:
+        q = select(Evento).where(Evento.persona_id == pid).order_by(Evento.recibido_en.desc()).limit(1)
+        return (await s.execute(q)).scalar_one_or_none()
+
+    async def recalcular_pasos(self, s: AsyncSession, p: PersonaVivo) -> None:
+        hoy = ahora().astimezone(tz_local()).date()
+        desde = inicio_dia_local(hoy)
+        total = (await s.execute(select(func.coalesce(func.sum(Evento.valor), 0)).where(
+            Evento.persona_id == p.id, Evento.subtipo == "pasos", Evento.ts >= desde))).scalar_one()
+        p.pasos_hoy, p.pasos_dia = int(total or 0), hoy
+
+    def _zona_por_defecto(self, p: PersonaVivo) -> str | None:
+        org = self.orgs[p.org_id]
+        if "ubicacion" not in p.alcances:
+            return None
+        return p.habitacion if org.es_eleam else "casa"
+
+    async def recargar_persona(self, s: AsyncSession, pid: uuid.UUID) -> None:
+        """Después de un traslado, cambio de dispositivo o consentimiento: rehace la persona desde la base."""
+        p0 = await s.get(PersonaMayor, pid)
+        if p0 is None:
+            self.personas.pop(pid, None)
+            return
+        self.personas[pid] = PersonaVivo(
+            id=p0.id, org_id=p0.organizacion_id, ref=p0.ref_demo, nombres=p0.nombres, apellidos=p0.apellidos,
+            edad=p0.edad, habitacion=p0.habitacion_id, cama=p0.cama, movilidad=p0.movilidad,
+            flags=list(p0.flags_cuidado or []), umbrales_override=p0.umbrales_override, iniciales=p0.foto_avatar,
+        )
+        p = self.personas[pid]
+        self.dispositivos = {k: v for k, v in self.dispositivos.items() if v[1] != pid}
+        for d in (await s.execute(select(Dispositivo).where(Dispositivo.persona_id == pid))).scalars():
+            self.dispositivos[(d.fuente, d.id_externo)] = (d.id, pid)
+            p.dispositivo_id, p.fuente, p.id_externo, p.modelo = d.id, d.fuente, d.id_externo, d.modelo_ficticio
+            p.ultima_senal, p.bateria, p.en_muneca, p.sin_datos = d.ultima_senal, d.bateria, d.en_muneca, d.estado == "sin_datos"
+        c = (await s.execute(select(Consentimiento).where(Consentimiento.persona_id == pid, Consentimiento.reemplazado_en.is_(None),
+                                                           Consentimiento.revocado_en.is_(None)))).scalar_one_or_none()
+        if c:
+            p.consentimiento_id, p.alcances = c.id, set(c.alcances)
+        await self._cargar_dinamico(s, p)
+        if "ubicacion" not in p.alcances:
+            self.limpiar_ubicacion(p)
+        self.vinculos = [
+            Vinculo(v.usuario_id, v.persona_id, v.parentesco, v.conexion_familia_activa, v.recibe_criticas)
+            for v in (await s.execute(select(VinculoFamiliar))).scalars()
+        ]
+        for a in list(self.alertas.values()):
+            if a["persona_id"] == str(pid):
+                a["organizacion_id"] = str(p.org_id)
+
+    def limpiar_ubicacion(self, p: PersonaVivo) -> None:
+        p.zona = p.lat = p.lon = p.precision_m = p.pos_ts = None
+        p.en_sitio = None
+        p.afuera_desde = None
+
+    # ------------------------------------------------------------------ consultas
+    def dispositivo(self, fuente: str, id_externo: str) -> tuple[uuid.UUID, uuid.UUID | None] | None:
+        return self.dispositivos.get((fuente, id_externo))
+
+    def personas_de(self, org_id: uuid.UUID) -> list[PersonaVivo]:
+        return [p for p in self.personas.values() if p.org_id == org_id]
+
+    def alertas_de_persona(self, pid: uuid.UUID) -> list[dict[str, Any]]:
+        return [a for a in self.alertas.values() if a["persona_id"] == str(pid)]
+
+    def alerta_activa(self, pid: uuid.UUID, regla: str) -> dict[str, Any] | None:
+        for a in self.alertas.values():
+            if a["persona_id"] == str(pid) and a["regla"] == regla:
+                return a
+        return None
+
+    def vinculos_de(self, pid: uuid.UUID) -> list[Vinculo]:
+        return [v for v in self.vinculos if v.persona_id == pid]
+
+    def visto(self, fuente: str, id_externo: str) -> bool:
+        return (fuente, id_externo) in self.vistos
+
+    def marcar_visto(self, fuente: str, id_externo: str) -> None:
+        self.vistos[(fuente, id_externo)] = None
+        if len(self.vistos) > 20000:
+            self.vistos.popitem(last=False)
+
+    def estado(self, p: PersonaVivo) -> str:
+        if not p.monitoreado:
+            return "sin_monitoreo"
+        sev = max((SEVERIDAD_ORDEN[a["severidad"]] for a in self.alertas_de_persona(p.id)), default=0)
+        if sev >= 3:
+            return "critica"
+        if p.sin_datos:
+            return "sin_datos"
+        if sev == 2:
+            return "atencion"
+        return "ok"
+
+    # ------------------------------------------------------------------ serialización
+    def persona_dict(self, p: PersonaVivo, completo: bool = True) -> dict[str, Any]:
+        org = self.orgs[p.org_id]
+        ubic_ok = "ubicacion" in p.alcances
+        resumen = None
+        if ubic_ok and p.en_sitio is not None:
+            if org.es_eleam:
+                resumen = "en_residencia" if p.en_sitio else "fuera"
+            else:
+                resumen = "en_casa" if p.en_sitio else "afuera"
+        alertas = sorted(self.alertas_de_persona(p.id), key=lambda a: (-SEVERIDAD_ORDEN[a["severidad"]], a["abierta_en"]))
+        d: dict[str, Any] = {
+            "id": str(p.id), "organizacion_id": str(p.org_id), "org_slug": org.slug, "org_tipo": org.tipo,
+            "org_nombre": org.nombre, "ref": p.ref, "nombres": p.nombres, "apellidos": p.apellidos,
+            "nombre_corto": p.nombre_corto, "iniciales": p.iniciales, "edad": p.edad, "movilidad": p.movilidad,
+            "flags": p.flags, "habitacion": p.habitacion, "cama": p.cama,
+            "estado": self.estado(p), "monitoreado": p.monitoreado, "alcances": sorted(p.alcances),
+            "ubicacion_autorizada": ubic_ok, "ubicacion_resumen": resumen, "afuera_desde": iso(p.afuera_desde),
+            "zona": p.zona if ubic_ok else None, "lat": p.lat if ubic_ok else None, "lon": p.lon if ubic_ok else None,
+            "precision_m": p.precision_m if ubic_ok else None, "pos_ts": iso(p.pos_ts) if ubic_ok else None,
+            "fc": p.fc, "fc_ts": iso(p.fc_ts), "spo2": p.spo2, "spo2_ts": iso(p.spo2_ts), "pasos_hoy": p.pasos_hoy,
+            "sueno_min": p.sueno_min, "sueno_ts": iso(p.sueno_ts),
+            "bateria": p.bateria, "en_muneca": p.en_muneca, "ultima_senal": iso(p.ultima_senal),
+            "ultimo_dato": iso(p.ultimo_dato), "latencia_s": p.latencia_s, "sin_datos": p.sin_datos,
+            "datos_hasta": iso(p.ultima_senal - timedelta(seconds=p.latencia_s))
+            if p.ultima_senal is not None and p.latencia_s is not None else None,
+            "dispositivo": None if p.dispositivo_id is None else {
+                "id": str(p.dispositivo_id), "fuente": p.fuente, "id_externo": p.id_externo, "modelo": p.modelo,
+                "nombre_fuente": FUENTE_INFO[p.fuente]["nombre"] if p.fuente in FUENTE_INFO else p.fuente,
+                "en_lote": p.fuente not in FUENTES_4G,
+            },
+            "alertas_activas": [a["id"] for a in alertas],
+            "alerta_principal": alertas[0]["titulo"] if alertas else None,
+        }
+        if completo and p.fuente in CAPACIDADES:
+            d["capacidades"] = CAPACIDADES[p.fuente]
+        return d
+
+    def alerta_dict(self, a: Alerta) -> dict[str, Any]:
+        p = self.personas.get(a.persona_id)
+        return {
+            "id": str(a.id), "persona_id": str(a.persona_id), "organizacion_id": str(a.organizacion_id),
+            "persona_nombre": p.nombre_corto if p else None, "iniciales": p.iniciales if p else None,
+            "habitacion": p.habitacion if p else None,
+            "regla": a.regla, "titulo": REGLAS.get(a.regla, {}).get("titulo", a.regla), "severidad": a.severidad,
+            "estado": a.estado, "abierta_en": iso(a.abierta_en), "actualizada_en": iso(a.actualizada_en),
+            "reconocida_por": str(a.reconocida_por) if a.reconocida_por else None,
+            "reconocida_por_nombre": self.usuarios.get(a.reconocida_por) if a.reconocida_por else None,
+            "reconocida_en": iso(a.reconocida_en),
+            "resuelta_por": str(a.resuelta_por) if a.resuelta_por else None,
+            "resuelta_por_nombre": self.usuarios.get(a.resuelta_por) if a.resuelta_por else None,
+            "resuelta_en": iso(a.resuelta_en), "tipo_resolucion": a.tipo_resolucion, "nota_resolucion": a.nota_resolucion,
+            "zona": a.zona, "escalada_en": iso(a.escalada_en), "repeticiones": a.repeticiones, "detalle": a.detalle or {},
+            "evento_origen_id": str(a.evento_origen_id) if a.evento_origen_id else None,
+        }
+
+    # ------------------------------------------------------------------ filtrado por rol (sección 7)
+    def visible_para_vinculado(self, usuario_id: uuid.UUID, p: PersonaVivo) -> str:
+        """'ok' | 'sin_vinculo' | 'conexion_inactiva' | 'sin_permiso'."""
+        v = next((v for v in self.vinculos if v.usuario_id == usuario_id and v.persona_id == p.id), None)
+        if v is None:
+            return "sin_vinculo"
+        if not v.conexion_familia_activa:
+            return "conexion_inactiva"
+        if "compartir_familia" not in p.alcances:
+            return "sin_permiso"
+        return "ok"
+
+    def persona_para(self, rol: str, usuario_id: uuid.UUID, p: PersonaVivo) -> dict[str, Any] | None:
+        if rol != ROL_VINCULADO:
+            return self.persona_dict(p)
+        vis = self.visible_para_vinculado(usuario_id, p)
+        if vis == "sin_vinculo":
+            return None
+        org = self.orgs[p.org_id]
+        if vis != "ok":
+            return {"id": str(p.id), "organizacion_id": str(p.org_id), "org_slug": org.slug, "org_tipo": org.tipo,
+                    "org_nombre": org.nombre, "nombres": p.nombres, "apellidos": p.apellidos, "nombre_corto": p.nombre_corto,
+                    "iniciales": p.iniciales, "edad": p.edad, "bloqueo": vis, "estado": None}
+        d = self.persona_dict(p)
+        for k in ("zona", "lat", "lon", "precision_m", "pos_ts", "habitacion", "cama", "afuera_desde"):
+            d[k] = None
+        d["vista_vinculado"] = True
+        d["alertas_activas"] = [a["id"] for a in self.alertas_de_persona(p.id) if a["severidad"] == "critica"]
+        return d
+
+    def alerta_para(self, rol: str, usuario_id: uuid.UUID, a: dict[str, Any]) -> dict[str, Any] | None:
+        if rol != ROL_VINCULADO:
+            return a
+        p = self.personas.get(uuid.UUID(a["persona_id"]))
+        if p is None or self.visible_para_vinculado(usuario_id, p) != "ok" or a["severidad"] != "critica":
+            return None
+        return {**a, "zona": None, "habitacion": None, "detalle": {k: v for k, v in (a.get("detalle") or {}).items()
+                                                                  if k not in ("lat", "lon", "zona")}}
+
+    def evento_para(self, rol: str, usuario_id: uuid.UUID, ev: dict[str, Any]) -> dict[str, Any] | None:
+        if rol != ROL_VINCULADO:
+            return ev
+        p = self.personas.get(uuid.UUID(ev["persona_id"]))
+        if p is None or self.visible_para_vinculado(usuario_id, p) != "ok" or ev["tipo"] == "ubicacion":
+            return None
+        return {**ev, "lat": None, "lon": None, "zona": None, "precision_m": None, "crudo": None}
+
+    def snapshot(self, org_id: uuid.UUID, rol: str, usuario_id: uuid.UUID) -> dict[str, Any]:
+        org = self.orgs[org_id]
+        personas = []
+        for p in sorted(self.personas_de(org_id), key=lambda x: (x.habitacion or "", x.cama or "", x.apellidos)):
+            if (d := self.persona_para(rol, usuario_id, p)) is not None:
+                personas.append(d)
+        visibles = {d["id"] for d in personas}
+        alertas = [x for a in self.alertas.values() if a["organizacion_id"] == str(org_id) and a["persona_id"] in visibles
+                   and (x := self.alerta_para(rol, usuario_id, a)) is not None]
+        alertas.sort(key=lambda a: (-SEVERIDAD_ORDEN[a["severidad"]], a["estado"] != "abierta", a["abierta_en"]))
+        plano = org.plano if rol in ROLES_ELEAM else None
+        return {"t": "snapshot", "org": org.resumen(), "rol": rol, "ahora": ahora().isoformat(), "plano": plano,
+                "personas": personas, "alertas_abiertas": alertas, "umbrales": umbrales_default()}
+
+    # ------------------------------------------------------------------ difusión
+    def encolar(self, org_id: uuid.UUID | None, msg: dict[str, Any], persona_id: uuid.UUID | None = None) -> None:
+        self.pendientes.append((org_id, msg, persona_id))
+
+    def encolar_persona(self, p: PersonaVivo) -> None:
+        self.encolar(p.org_id, {"t": "persona_estado", "persona_id": str(p.id)}, p.id)
+
+    async def emitir_pendientes(self) -> None:
+        pend, self.pendientes = self.pendientes, []
+        if not self.suscriptores:
+            return
+        # Colapsa persona_estado repetidos: solo el último por persona, con el estado completo.
+        vistos: set[uuid.UUID] = set()
+        finales: list[tuple[uuid.UUID | None, dict[str, Any], uuid.UUID | None]] = []
+        for org_id, msg, pid in reversed(pend):
+            if msg["t"] == "persona_estado":
+                if pid in vistos:
+                    continue
+                vistos.add(pid)  # type: ignore[arg-type]
+            finales.append((org_id, msg, pid))
+        finales.reverse()
+        for org_id, msg, pid in finales:
+            for sub in list(self.suscriptores):
+                if org_id is not None and sub.org_id != org_id and msg["t"] != "notificacion":
+                    continue
+                out = self._filtrar(sub, msg, pid)
+                if out is not None:
+                    with contextlib.suppress(asyncio.QueueFull):
+                        sub.cola.put_nowait(out)
+
+    def _filtrar(self, sub: Suscriptor, msg: dict[str, Any], pid: uuid.UUID | None) -> dict[str, Any] | None:
+        t = msg["t"]
+        if t == "notificacion":
+            return msg if msg.get("usuario_id") == str(sub.usuario_id) else None
+        if t == "reset":
+            return msg
+        if pid is not None and sub.personas is not None and pid not in sub.personas:
+            return None
+        if t == "persona_estado":
+            p = self.personas.get(pid) if pid else None
+            if p is None:
+                return None
+            d = self.persona_para(sub.rol, sub.usuario_id, p)
+            if d is None:
+                return None
+            return {"t": "persona_estado", "persona_id": d["id"], "estado": d["estado"], "zona": d.get("zona"), "persona": d}
+        if t == "alerta":
+            a = self.alerta_para(sub.rol, sub.usuario_id, msg["alerta"])
+            if a is None:
+                return None
+            org = self.orgs.get(sub.org_id)
+            if org and not org.tiempo_real and a["severidad"] != "critica" and msg["accion"] in ("abierta", "actualizada"):
+                return None
+            return {**msg, "alerta": a}
+        if t == "evento":
+            ev = self.evento_para(sub.rol, sub.usuario_id, msg["evento"])
+            return None if ev is None else {**msg, "evento": ev}
+        if t == "plano":
+            return msg if sub.rol in ROLES_ELEAM else None
+        return msg
+
+    def suscribir(self, usuario_id: uuid.UUID, org_id: uuid.UUID, rol: str) -> Suscriptor:
+        personas = None
+        if rol == ROL_VINCULADO:
+            personas = {v.persona_id for v in self.vinculos if v.usuario_id == usuario_id}
+        sub = Suscriptor(usuario_id, org_id, rol, asyncio.Queue(maxsize=2000), personas)
+        self.suscriptores.append(sub)
+        return sub
+
+    def desuscribir(self, sub: Suscriptor) -> None:
+        with contextlib.suppress(ValueError):
+            self.suscriptores.remove(sub)
+
+    def notificar(self, usuario_id: uuid.UUID, notif: dict[str, Any]) -> None:
+        self.encolar(None, {"t": "notificacion", "usuario_id": str(usuario_id), "notificacion": notif})
+
+    # ------------------------------------------------------------------ observabilidad demo
+    def registrar_crudo(self, fuente: str, payload: Any, recibido: datetime, resultado: dict[str, Any],
+                        latencias: list[float]) -> None:
+        if isinstance(payload, bytes | bytearray):
+            payload = payload.decode("utf-8", errors="replace")
+        item = {"fuente": fuente, "recibido_en": recibido.isoformat(), "payload": payload, "resultado": resultado,
+                "latencia_s": round(sum(latencias) / len(latencias), 1) if latencias else None}
+        self.log_crudo.append(item)
+        lat = self.latencias.setdefault(fuente, deque(maxlen=200))
+        lat.extend(latencias)
+        for q in list(self.demo_subs):
+            with contextlib.suppress(asyncio.QueueFull):
+                q.put_nowait({"t": "crudo", **item})
+
+    def resumen_latencias(self) -> dict[str, dict[str, float | int]]:
+        out = {}
+        for f, vals in self.latencias.items():
+            if vals:
+                orden = sorted(vals)
+                out[f] = {"n": len(orden), "p50_s": round(orden[len(orden) // 2], 1),
+                          "p95_s": round(orden[min(len(orden) - 1, int(len(orden) * 0.95))], 1),
+                          "max_s": round(orden[-1], 1)}
+        return out
+
+
+def _aware(t: datetime | None) -> datetime | None:
+    from datetime import UTC
+
+    if t is None:
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=UTC)
+
+
+def inicio_dia_local(d: date) -> datetime:
+    from datetime import UTC
+
+    return datetime(d.year, d.month, d.day, tzinfo=tz_local()).astimezone(UTC)
+
+
+def hace(minutos: float) -> datetime:
+    return ahora() - timedelta(minutes=minutos)
+
+
+vivo = EstadoVivo()

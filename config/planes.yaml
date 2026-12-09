@@ -1,0 +1,50 @@
+# Planes como feature flags (sin cobro real). Sección 7.2 de la spec.
+planes:
+  familia_gratis:
+    nombre: "Familia Gratis"
+    modo: FAMILIA
+    max_personas: 1
+    historial_dias: 7
+    alertas_tiempo_real: false   # SOS y caídas igual llegan en vivo (ver DECISIONES.md D-011)
+    max_cuidadores: 2
+    precio_clp: 0
+    precio_texto: "$0"
+  familia_plus:
+    nombre: "Familia Plus"
+    modo: FAMILIA
+    max_personas: 3
+    historial_dias: 90
+    alertas_tiempo_real: true
+    max_cuidadores: 6
+    precio_clp: 4990
+    precio_texto: "$4.990 al mes"
+  eleam_base:
+    nombre: "ELEAM Base"
+    modo: ELEAM
+    max_residentes: 15
+    gemelo: "2.5d"
+    beacons: false
+    historial_dias: 30
+    exportar: csv
+    precio_clp: 0
+    precio_texto: "$0"
+  eleam_pro:
+    nombre: "ELEAM Pro"
+    modo: ELEAM
+    max_residentes: 60
+    gemelo: "3d"
+    beacons: true
+    historial_dias: 365
+    exportar: csv_pdf
+    multi_sede: true
+    precio_clp: 1500
+    precio_texto: "$1.500 por residente al mes"
+  conexion_familia:
+    nombre: "Conexión Familia"
+    modo: B2B2C
+    requiere: eleam_*
+    ve: [estado, alertas_criticas, tendencias]
+    no_ve: [ubicacion_exacta]
+    precio_clp: 5990
+    precio_texto: "$5.990 al mes"
+    reparto_eleam_pct: 25
