@@ -1,7 +1,7 @@
 "use client";
 // WebSocket por organización con reconexión exponencial. Códigos 4401/4403/4404 → sin acceso (no reintenta).
 import { useEffect } from "react";
-import { token, urlWs } from "./api";
+import { token, urlWs, WS_RENOVAR } from "./api";
 import { useVivo } from "./vivo";
 import type { MensajeWs } from "./tipos";
 
@@ -49,6 +49,10 @@ export function useSocketOrg(slug: string | null, usuarioId: string | null) {
       };
       ws.onclose = (e) => {
         if (cerrado) return;
+        if (e.code === WS_RENOVAR) {
+          abrir();
+          return;
+        }
         if (e.code === 4401 || e.code === 4403 || e.code === 4404) {
           setConexion(
             "sin_acceso",

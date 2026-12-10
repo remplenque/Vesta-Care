@@ -257,3 +257,29 @@ nada dentro del edificio ni sobre el sendero, y los lados que mira la cámara is
 para que ningún árbol tape una habitación. Los muebles salen del plano (camas = `camas.length`, respaldo lejos de la
 puerta) para que la cuidadora reconozca cada pieza. Todo va instanciado y las texturas son procedurales en gris
 teñidas por token (sin descargas): con 60 residentes el p95 sigue en 16,8 ms en una Intel UHD 610.
+
+### D-046 · En Vercel la API se coordina por Postgres, sin procesos permanentes
+En Vercel la API corre como función (Fluid compute): puede haber varias instancias a la vez, cada una se pausa cuando
+no atiende nada y ninguna vive más de 300 s por petición en Hobby. Los Daemons sí corren siempre, pero la cuota Hobby
+no alcanza para uno 24/7. Por eso el simulador base corre **dentro** de la API (`SIM_EN_PROCESO`) y
+`vesta/coordinacion.py` hace que varias instancias se porten como un proceso:
+
+- El control de la demo (reloj virtual, escenario activo con los pasos ya hechos, relojes silenciados) vive en la tabla
+  `vesta_coordinacion`. Cada instancia lo relee cada segundo, y al instante si otra avisa por `NOTIFY`.
+- Una sola instancia es **líder** (arriendo de 8 s, renovado cada 2 s) y hace el trabajo de fondo: generador base,
+  escenarios, reglas temporales y escalamiento. Solo compiten las instancias con un WebSocket abierto: sin nadie
+  mirando la demo no avanza ni gasta. Si la líder cae a mitad de un escenario, la siguiente lo retoma sin repetir pasos.
+- El arriendo se renueva en un bucle propio y liviano. Lo pesado (recargar el estado, volver al seed, generar) va en
+  otro bucle: si compartieran bucle, una recarga lenta dejaría vencer el arriendo y habría dos líderes.
+- Los cambios del estado en vivo (personas, alertas, plano, payloads crudos) viajan por `LISTEN/NOTIFY` en avisos de
+  menos de 8000 bytes. Una instancia que estuvo pausada o perdió el `LISTEN` rehace su estado desde la base.
+- Si otra instancia adelanta el reloj (escenario con hora fija), cada instancia corre sus rachas y su última señal,
+  como en D-006; sin eso la líder abriría alertas falsas de "sin datos".
+- Al volver después de 10 min sin nadie, la demo sigue desde la hora real, a x1 y sin escenario. Después de 12 h
+  vuelve al seed, para que el historial de las últimas 24 h tenga datos.
+- La conexión directa de Neon (`DATABASE_URL_UNPOOLED`) es obligatoria: `LISTEN` y los candados de sesión
+  (`pg_advisory_lock`, para crear tablas y sembrar una sola vez) no funcionan detrás del pooler.
+- El WebSocket se cierra con código 4000 a los `WS_MAX_S` (280 s) y el cliente se reconecta al tiro, antes del corte
+  de la plataforma.
+
+Sin `COORDINAR_INSTANCIAS` (dev, tests, docker compose) nada de esto corre y la API es un proceso único como antes.

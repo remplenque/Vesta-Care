@@ -87,6 +87,16 @@ class RelojVirtual:
             cand = cand + timedelta(days=1)
         return cand.astimezone(UTC)
 
+    def exportar(self) -> dict:
+        """Lo mínimo para rehacer el reloj en otra instancia (ver vesta/coordinacion.py)."""
+        return {"base_real": self.base_real, "base_virtual": self.base_virtual.isoformat(), "velocidad": self.velocidad,
+                "pausado": self.pausado, "version": self.version}
+
+    def importar(self, d: dict) -> None:
+        self.base_real = float(d["base_real"])
+        self.base_virtual = datetime.fromisoformat(d["base_virtual"])
+        self.velocidad, self.pausado, self.version = int(d["velocidad"]), bool(d["pausado"]), int(d["version"])
+
     def estado(self) -> dict:
         ahora = self.ahora()
         return {

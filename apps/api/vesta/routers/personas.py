@@ -377,9 +377,10 @@ async def configurar_vinculo(pid: uuid.UUID, body: VinculoConfigIn, ctx: Ctx = D
     for sub in vivo.suscriptores:
         if sub.usuario_id == ctx.usuario_id and sub.personas is not None:
             sub.personas.add(pid)
+    vivo.encolar(None, {"t": "_recargar"})  # los vínculos no viajan por partes a las otras instancias
     if p:
         vivo.encolar_persona(p)
-        await vivo.emitir_pendientes()
+    await vivo.emitir_pendientes()
     return {"recibe_criticas": v.recibe_criticas, "conexion_familia_activa": v.conexion_familia_activa}
 
 

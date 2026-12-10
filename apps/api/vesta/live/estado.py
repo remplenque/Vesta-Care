@@ -9,9 +9,12 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import dataclasses
 import logging
+import typing
 import uuid
 from collections import OrderedDict, deque
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -194,12 +197,19 @@ class EstadoVivo:
         self.latencias: dict[str, deque[float]] = {}
         self.demo_subs: list[asyncio.Queue] = []
         self.cargado = False
+        # Con varias instancias (vesta/coordinacion.py) recibe lo emitido aquí para repartirlo a las demás.
+        self.publicador: Callable[[list[dict[str, Any]]], None] | None = None
 
     # ------------------------------------------------------------------ carga
     async def cargar(self, s: AsyncSession) -> None:
-        conservar = (self.suscriptores, self.demo_subs, self.log_crudo, self.latencias)
-        self.__init__()  # type: ignore[misc]
-        self.suscriptores, self.demo_subs, self.log_crudo, self.latencias = conservar
+        """Rehace todo desde la base. Se arma aparte y se cambia de una vez: nadie ve un estado a medias."""
+        nuevo = EstadoVivo()
+        await nuevo._llenar(s)
+        conservar = {k: getattr(self, k) for k in ("suscriptores", "demo_subs", "log_crudo", "latencias", "publicador")}
+        self.__dict__.update(nuevo.__dict__)
+        self.__dict__.update(conservar)
+
+    async def _llenar(self, s: AsyncSession) -> None:
         planos = {p.sitio_id: p.json for p in (await s.execute(select(Plano))).scalars()}
         for o, si in (await s.execute(select(Organizacion, Sitio).join(Sitio, Sitio.organizacion_id == Organizacion.id))).all():
             plano = planos.get(si.id)
@@ -489,8 +499,10 @@ class EstadoVivo:
     def encolar_persona(self, p: PersonaVivo) -> None:
         self.encolar(p.org_id, {"t": "persona_estado", "persona_id": str(p.id)}, p.id)
 
-    async def emitir_pendientes(self) -> None:
+    async def emitir_pendientes(self, publicar: bool = True) -> None:
         pend, self.pendientes = self.pendientes, []
+        if publicar and pend and self.publicador is not None:
+            self.publicador(self.relevo(pend))
         if not self.suscriptores:
             return
         # Colapsa persona_estado repetidos: solo el último por persona, con el estado completo.
@@ -504,6 +516,8 @@ class EstadoVivo:
             finales.append((org_id, msg, pid))
         finales.reverse()
         for org_id, msg, pid in finales:
+            if msg["t"].startswith("_"):  # mensajes internos entre instancias
+                continue
             for sub in list(self.suscriptores):
                 if org_id is not None and sub.org_id != org_id and msg["t"] != "notificacion":
                     continue
@@ -558,6 +572,60 @@ class EstadoVivo:
     def notificar(self, usuario_id: uuid.UUID, notif: dict[str, Any]) -> None:
         self.encolar(None, {"t": "notificacion", "usuario_id": str(usuario_id), "notificacion": notif})
 
+    # ------------------------------------------------------------------ relevo entre instancias
+    def relevo(self, pend: list[tuple[uuid.UUID | None, dict[str, Any], uuid.UUID | None]]) -> list[dict[str, Any]]:
+        """Lo emitido aquí, listo para otra instancia: cada `persona_estado` lleva la persona completa."""
+        out: list[dict[str, Any]] = []
+        vistos: set[uuid.UUID | None] = set()
+        for org_id, msg, pid in reversed(pend):
+            it: dict[str, Any] = {"o": str(org_id) if org_id else None, "p": str(pid) if pid else None, "m": msg}
+            if msg["t"] == "persona_estado":
+                if pid in vistos:
+                    continue
+                vistos.add(pid)
+                if pid is not None and (p := self.personas.get(pid)) is not None:
+                    it["pv"] = persona_a_json(p)
+            out.append(it)
+        out.reverse()
+        return out
+
+    def aplicar_relevo(self, items: list[dict[str, Any]]) -> tuple[bool, list[tuple[uuid.UUID | None, dict[str, Any],
+                                                                                 uuid.UUID | None]]]:
+        """Aplica lo que emitió otra instancia. Devuelve (hay que recargar todo, mensajes para los suscriptores)."""
+        recargar = False
+        mensajes: list[tuple[uuid.UUID | None, dict[str, Any], uuid.UUID | None]] = []
+        for it in items:
+            if it.get("t") == "_crudo":
+                self.registrar_crudo_remoto(it["item"], it.get("latencias") or [])
+                continue
+            msg = it["m"]
+            t = msg["t"]
+            org_id = uuid.UUID(it["o"]) if it.get("o") else None
+            pid = uuid.UUID(it["p"]) if it.get("p") else None
+            if t == "persona_estado" and it.get("pv"):
+                self.aplicar_persona(it["pv"])
+            elif t == "alerta":
+                a = msg["alerta"]
+                if a["estado"] == "resuelta":
+                    self.alertas.pop(uuid.UUID(a["id"]), None)
+                else:
+                    self.alertas[uuid.UUID(a["id"])] = a
+            elif t == "plano" and org_id in self.orgs:
+                org = self.orgs[org_id]
+                org.plano = msg["plano"]
+                org.beacons = {b["id"]: b["zona"] for b in (msg["plano"] or {}).get("beacons", [])}
+            elif t in RECARGA_TOTAL:
+                recargar = True
+            mensajes.append((org_id, msg, pid))
+        return recargar, mensajes
+
+    def aplicar_persona(self, d: dict[str, Any]) -> None:
+        p = persona_desde_json(d)
+        self.personas[p.id] = p
+        self.dispositivos = {k: v for k, v in self.dispositivos.items() if v[1] != p.id}
+        if p.dispositivo_id is not None and p.fuente and p.id_externo:
+            self.dispositivos[(p.fuente, p.id_externo)] = (p.dispositivo_id, p.id)
+
     # ------------------------------------------------------------------ observabilidad demo
     def registrar_crudo(self, fuente: str, payload: Any, recibido: datetime, resultado: dict[str, Any],
                         latencias: list[float]) -> None:
@@ -565,7 +633,13 @@ class EstadoVivo:
             payload = payload.decode("utf-8", errors="replace")
         item = {"fuente": fuente, "recibido_en": recibido.isoformat(), "payload": payload, "resultado": resultado,
                 "latencia_s": round(sum(latencias) / len(latencias), 1) if latencias else None}
+        if self.publicador is not None:
+            self.publicador([{"t": "_crudo", "item": item, "latencias": latencias}])
+        self.registrar_crudo_remoto(item, latencias)
+
+    def registrar_crudo_remoto(self, item: dict[str, Any], latencias: list[float]) -> None:
         self.log_crudo.append(item)
+        fuente = item["fuente"]
         lat = self.latencias.setdefault(fuente, deque(maxlen=200))
         lat.extend(latencias)
         for q in list(self.demo_subs):
@@ -599,6 +673,59 @@ def inicio_dia_local(d: date) -> datetime:
 
 def hace(minutos: float) -> datetime:
     return ahora() - timedelta(minutes=minutos)
+
+
+# Tipos que otra instancia no puede aplicar por partes: rehace el estado desde la base.
+RECARGA_TOTAL = {"reset", "recargar", "traslado", "_recargar"}
+
+
+def _tipos_persona() -> dict[str, str]:
+    hints = typing.get_type_hints(PersonaVivo)
+    out: dict[str, str] = {}
+    for f in dataclasses.fields(PersonaVivo):
+        h = str(hints[f.name])
+        if "UUID" in h:
+            out[f.name] = "uuid"
+        elif "datetime.datetime" in h:
+            out[f.name] = "dt"
+        elif "datetime.date" in h:
+            out[f.name] = "date"
+        elif h.startswith("set"):
+            out[f.name] = "set"
+    return out
+
+
+_TIPOS_PERSONA = _tipos_persona()
+
+
+def persona_a_json(p: PersonaVivo) -> dict[str, Any]:
+    d: dict[str, Any] = {}
+    for f in dataclasses.fields(p):
+        v = getattr(p, f.name)
+        if isinstance(v, uuid.UUID):
+            v = str(v)
+        elif isinstance(v, date):  # también datetime
+            v = v.isoformat()
+        elif isinstance(v, set):
+            v = sorted(v)
+        d[f.name] = v
+    return d
+
+
+def persona_desde_json(d: dict[str, Any]) -> PersonaVivo:
+    kw: dict[str, Any] = {}
+    for k, v in d.items():
+        tipo = _TIPOS_PERSONA.get(k)
+        if v is not None and tipo == "uuid":
+            v = uuid.UUID(v)
+        elif v is not None and tipo == "dt":
+            v = datetime.fromisoformat(v)
+        elif v is not None and tipo == "date":
+            v = date.fromisoformat(v)
+        elif tipo == "set":
+            v = set(v or [])
+        kw[k] = v
+    return PersonaVivo(**kw)
 
 
 vivo = EstadoVivo()

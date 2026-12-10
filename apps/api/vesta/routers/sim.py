@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import time
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
@@ -132,9 +133,18 @@ async def ws_demo(ws: WebSocket) -> None:
                 await q.put({"t": "estado", **control.estado()})
 
         tarea = asyncio.create_task(reloj_periodico())
+        fin = time.monotonic() + settings().ws_max_s if settings().ws_max_s > 0 else None
         try:
             while True:
-                await ws.send_json(await q.get())
+                if fin is None:
+                    msg = await q.get()
+                else:
+                    try:
+                        msg = await asyncio.wait_for(q.get(), timeout=max(0.0, fin - time.monotonic()))
+                    except TimeoutError:
+                        await ws.close(code=4000, reason="renovar")
+                        break
+                await ws.send_json(msg)
         finally:
             tarea.cancel()
     except (WebSocketDisconnect, RuntimeError):

@@ -13,3 +13,9 @@ apps/web/playwright-report/
 *.tsbuildinfo
 .DS_Store
 .claude/settings.local.json
+
+# Vercel: proyecto vinculado, credenciales de `vercel env pull` y copias del build del servicio api
+.vercel
+.env*.local
+apps/api/config/
+apps/api/seed/

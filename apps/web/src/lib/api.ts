@@ -63,13 +63,19 @@ async function mensajeDeError(r: Response): Promise<string> {
   return generico;
 }
 
-/** URL del WebSocket de la API. En dev la API escucha en :8000 del mismo host. */
+/**
+ * URL del WebSocket de la API. En dev la web corre en :3000 y la API en :8000 del mismo host; desplegada
+ * (Vercel) la API comparte el origen de la web.
+ */
 export function urlWs(ruta: string): string {
-  const base =
-    process.env.NEXT_PUBLIC_WS_URL ??
-    `${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.hostname}:8000`;
+  const { protocol, hostname, host, port } = window.location;
+  const esquema = protocol === "https:" ? "wss" : "ws";
+  const base = process.env.NEXT_PUBLIC_WS_URL ?? (port === "3000" ? `${esquema}://${hostname}:8000` : `${esquema}://${host}`);
   return `${base}${ruta}`;
 }
+
+/** El servidor cierra con 4000 para renovar la conexión antes del límite de la plataforma: se reabre al tiro. */
+export const WS_RENOVAR = 4000;
 
 export async function descargar(ruta: string, nombre: string) {
   const r = await fetch(`/api/${ruta}`, { headers: { authorization: `Bearer ${token() ?? ""}` } });

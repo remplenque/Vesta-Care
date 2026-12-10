@@ -3,7 +3,7 @@ import { ExternalLink, Pause, Play, RotateCcw, Square, Terminal, Timer } from "l
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, urlWs } from "@/lib/api";
+import { api, urlWs, WS_RENOVAR } from "@/lib/api";
 import { avisar } from "@/lib/avisos";
 import { cn } from "@/lib/cn";
 import { FUENTE, fecha, hora, num } from "@/lib/formato";
@@ -79,7 +79,8 @@ export default function Simulador() {
           setLog((l) => [item as ItemCrudo, ...l].slice(0, 150));
         }
       };
-      ws.onclose = () => {
+      ws.onclose = (e) => {
+        if (vivo && e.code === WS_RENOVAR) return abrir();
         setConectado(false);
         if (vivo) timer = setTimeout(abrir, Math.min(8000, 500 * 2 ** intento++));
       };

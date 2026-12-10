@@ -10,7 +10,22 @@ from typing import Any
 import yaml
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-RAIZ = Path(os.environ.get("VESTA_ROOT", Path(__file__).resolve().parents[4]))
+
+def _raiz() -> Path:
+    """Carpeta con `config/` y `seed/`: la raíz del repo, o la del servicio empaquetado en Vercel."""
+    if r := os.environ.get("VESTA_ROOT"):
+        return Path(r)
+    padres = Path(__file__).resolve().parents
+    for cand in padres:  # en el repo: apps/api/vesta/core/config.py → raíz
+        if (cand / "apps" / "api").is_dir() and (cand / "config").is_dir():
+            return cand
+    for cand in padres:  # en Vercel: el servicio trae su copia (apps/api/scripts/preparar_vercel.py)
+        if (cand / "config" / "reglas.yaml").is_file():
+            return cand
+    return Path.cwd()
+
+
+RAIZ = _raiz()
 
 
 class Settings(BaseSettings):
@@ -35,10 +50,29 @@ class Settings(BaseSettings):
     seed_historial_grueso: bool = True
     iniciar_vigilante: bool = True
     iniciar_tcp: bool = True
+    # Neon (Vercel Marketplace) entrega además la conexión directa, sin pooler: LISTEN/NOTIFY la necesita.
+    database_url_unpooled: str | None = None
+    # Varias instancias de la API a la vez (Vercel Functions): estado de la demo en la base, una instancia
+    # líder para el trabajo de fondo y relevo del estado en vivo por LISTEN/NOTIFY (vesta/coordinacion.py).
+    coordinar_instancias: bool = False
+    # El generador base del simulador corre dentro de la API (no hay proceso aparte en :8100).
+    sim_en_proceso: bool = False
+    # > 0: la API cierra cada WebSocket a los N s (código 4000) para que el cliente se reconecte antes de
+    # que la plataforma lo corte (Vercel: duración máxima de la función).
+    ws_max_s: int = 0
+
+    @property
+    def url_db(self) -> str:
+        """URL para SQLAlchemy. Acepta las de Neon/Heroku (`postgres://…`) y prefiere la conexión directa."""
+        url = self.database_url_unpooled or self.database_url
+        for prefijo in ("postgres://", "postgresql://"):
+            if url.startswith(prefijo):
+                return "postgresql+psycopg://" + url[len(prefijo):]
+        return url
 
     @property
     def es_sqlite(self) -> bool:
-        return self.database_url.startswith("sqlite")
+        return self.url_db.startswith("sqlite")
 
 
 @lru_cache

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
-import contextlib
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -12,53 +10,40 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, select
 
-from .core.config import reglas_cfg, settings
-from .core.db import crear_tablas, sessionmaker
+from .coordinacion import coordinador
+from .core.config import settings
+from .core.db import candado_global, crear_tablas, sessionmaker
 from .core.tiempo import ahora, reloj
 from .domain.models import Organizacion
 from .ingest import tcp
-from .ingest.pipeline import candado
 from .live.estado import vivo
 from .routers import auth, ingesta, orgs, personas, sim, ws
-from .rules import motor
-from .sim_control import control
+from .sim_control import CANDADO_RESET, control
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("vesta")
 
 
-async def vigilante() -> None:
-    """Reglas temporales (R08, R10, R11) y escalamiento, cada `tick_segundos_reales`."""
-    while True:
-        await asyncio.sleep(float(reglas_cfg()["tick_segundos_reales"]))
-        try:
-            async with candado:
-                async with sessionmaker()() as s:
-                    if await motor.tick(s):
-                        await s.commit()
-                await vivo.emitir_pendientes()
-        except Exception:  # pragma: no cover - el vigilante nunca debe morir
-            log.exception("vigilante")
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     cfg = settings()
-    await crear_tablas()
-    async with sessionmaker()() as s:
-        hay = (await s.execute(select(func.count()).select_from(Organizacion))).scalar_one()
-        if not hay:
-            log.info("Base vacía: cargando seed…")
-            from .seed.cargar import sembrar
+    # Con varias instancias arrancando a la vez (Vercel), solo una crea las tablas y carga el seed.
+    async with candado_global(CANDADO_RESET):
+        await crear_tablas()
+        async with sessionmaker()() as s:
+            hay = (await s.execute(select(func.count()).select_from(Organizacion))).scalar_one()
+            if not hay:
+                log.info("Base vacía: cargando seed…")
+                from .seed.cargar import sembrar
 
-            await sembrar(s, ahora=ahora())
+                await sembrar(s, ahora=ahora())
+    control.cargar()
+    await coordinador.iniciar()  # con varias instancias: el reloj y el escenario vienen de la base
     async with sessionmaker()() as s:
         await vivo.cargar(s)
-    control.cargar()
-    tareas: list[asyncio.Task] = []
+    # Reglas temporales, generador base (SIM_EN_PROCESO) y, con varias instancias, liderazgo y relevo.
+    coordinador.arrancar()
     servidor = None
-    if cfg.iniciar_vigilante:
-        tareas.append(asyncio.create_task(vigilante()))
     if cfg.iniciar_tcp:
         try:
             servidor = await tcp.iniciar(cfg.tcp_host, cfg.tcp_port)
@@ -66,11 +51,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             log.warning("No se pudo abrir TCP :%s (%s)", cfg.tcp_port, e)
     log.info("Vesta API lista · demo=%s · reloj=%s", cfg.demo_mode, reloj().estado()["ahora_local"])
     yield
-    await control.detener()
-    for t in tareas:
-        t.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await t
+    await coordinador.detener()
+    await control.detener(solo_local=coordinador.activo)
     if servidor:
         servidor.close()
 
@@ -85,7 +67,7 @@ def crear_app() -> FastAPI:
     @app.get("/api/health", include_in_schema=False)
     async def health() -> dict:
         return {"ok": True, "demo": settings().demo_mode, "ahora": ahora().isoformat(), "personas": len(vivo.personas),
-                "suscriptores": len(vivo.suscriptores)}
+                "suscriptores": len(vivo.suscriptores), **coordinador.estado()}
 
     for r in (auth.router, orgs.router, personas.router, ingesta.router, ws.router):
         app.include_router(r)

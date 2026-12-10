@@ -156,12 +156,19 @@ async def esperar_hasta(tr: Transporte, destino: datetime, cancelado: asyncio.Ev
 
 
 async def ejecutar(esc: Escenario, tr: Transporte, sitios: dict[str, Sitio], inicio: datetime | None = None,
-                   cancelado: asyncio.Event | None = None, al_paso=None) -> None:
-    """Ejecuta los pasos en orden. `sitios` mapea IMEI / device_id → sitio (para convertir `pos_m`)."""
+                   cancelado: asyncio.Event | None = None, al_paso=None, omitir: int = 0) -> None:
+    """Ejecuta los pasos en orden. `sitios` mapea IMEI / device_id → sitio (para convertir `pos_m`).
+
+    `omitir` salta los primeros pasos (ya ejecutados por otra instancia de la API que se apagó a mitad).
+    """
     inicio = inicio or tr.ahora()
     pasos = sorted(enumerate(esc.pasos), key=lambda x: (offset_s(x[1].get("t", 0)), x[0]))
     silenciados: list[dict[str, Any]] = []
-    for i, paso in pasos:
+    for n, (i, paso) in enumerate(pasos):
+        if n < omitir:
+            if paso.get("accion") == "silenciar":
+                silenciados.append(paso)
+            continue
         if not await esperar_hasta(tr, inicio + timedelta(seconds=offset_s(paso.get("t", 0))), cancelado):
             break
         if "accion" in paso:

@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import time
 
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 
 from ..core.auth import cargar_ctx, leer_token, resolver_org
+from ..core.config import settings
 from ..core.db import sessionmaker
 from ..live.estado import vivo
 
@@ -40,10 +42,16 @@ async def ws_org(ws: WebSocket, org: str, token: str = "") -> None:
                     await sub.cola.put(vivo.snapshot(o.id, rol, ctx.usuario_id))
 
         lector = asyncio.create_task(recibir())
+        fin = time.monotonic() + settings().ws_max_s if settings().ws_max_s > 0 else None
         try:
             while True:
                 getter = asyncio.create_task(sub.cola.get())
-                hecho, _ = await asyncio.wait({getter, lector}, return_when=asyncio.FIRST_COMPLETED)
+                espera = None if fin is None else max(0.0, fin - time.monotonic())
+                hecho, _ = await asyncio.wait({getter, lector}, timeout=espera, return_when=asyncio.FIRST_COMPLETED)
+                if not hecho:  # tiempo cumplido: el cliente se reconecta al tiro (y recibe un snapshot nuevo)
+                    getter.cancel()
+                    await ws.close(code=4000, reason="renovar")
+                    break
                 if lector in hecho:
                     getter.cancel()
                     break
