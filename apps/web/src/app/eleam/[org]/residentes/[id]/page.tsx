@@ -60,7 +60,7 @@ export default function Ficha() {
       {!p.monitoreado && (
         <ConsentBanner className="mb-6">
           Sin consentimiento vigente: Vesta no guarda datos de su reloj. Puedes registrarlo en{" "}
-          <Link className="font-medium text-accent-700 underline" href={`/eleam/${org}/consentimientos?persona=${p.id}`}>
+          <Link className="font-medium text-accent-700 underline" href={`/eleam/${org}/registro?ver=consentimientos&persona=${p.id}`}>
             Consentimientos
           </Link>
           .
@@ -99,7 +99,7 @@ export default function Ficha() {
         />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-w-0 flex-col gap-6">
           {p.monitoreado && <TrendPanel personaId={id} capacidades={p.capacidades} rangos={["24h", "7d", "30d"]} />}
           {ficha?.alertas_recientes?.length ? (
@@ -118,13 +118,13 @@ export default function Ficha() {
           ) : null}
         </div>
         <aside className="flex flex-col gap-4">
-          <section className="rounded-xl border border-border bg-bg p-4 shadow-1" aria-labelledby="ev-titulo">
+          <section className="vidrio rounded-xl border border-border bg-bg p-4 shadow-1" aria-labelledby="ev-titulo">
             <h2 id="ev-titulo" className="mb-3 text-h3 font-semibold">
               Eventos
             </h2>
             <Timeline personaId={id} zonas={plano?.zonas} limite={14} />
           </section>
-          <section className="rounded-xl border border-border bg-bg p-4 shadow-1" aria-labelledby="co-titulo">
+          <section className="vidrio rounded-xl border border-border bg-bg p-4 shadow-1" aria-labelledby="co-titulo">
             <h2 id="co-titulo" className="mb-2 flex items-center gap-2 text-h3 font-semibold">
               <ShieldCheck aria-hidden className="size-5 stroke-[1.75] text-accent-500" /> Consentimiento
             </h2>
@@ -148,11 +148,11 @@ export default function Ficha() {
             ) : (
               <p className="text-small text-muted">Sin consentimiento vigente.</p>
             )}
-            <Link href={`/eleam/${org}/consentimientos?persona=${id}`} className="mt-3 inline-block text-small font-medium text-accent-700 hover:underline">
+            <Link href={`/eleam/${org}/registro?ver=consentimientos&persona=${id}`} className="mt-3 inline-block text-small font-medium text-accent-700 hover:underline">
               Ver historial y editar
             </Link>
           </section>
-          <section className="rounded-xl border border-border bg-bg p-4 shadow-1" aria-labelledby="fa-titulo">
+          <section className="vidrio rounded-xl border border-border bg-bg p-4 shadow-1" aria-labelledby="fa-titulo">
             <h2 id="fa-titulo" className="mb-3 text-h3 font-semibold">
               Familiares vinculados
             </h2>

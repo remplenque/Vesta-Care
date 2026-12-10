@@ -136,8 +136,8 @@ export function ConsentimientoEditor({
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <section className="rounded-xl border border-border bg-bg shadow-1">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <section className="vidrio rounded-xl border border-border bg-bg shadow-1">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border p-5">
           <div>
             <p className="flex items-center gap-2 text-small text-muted">
@@ -163,7 +163,7 @@ export function ConsentimientoEditor({
                   <span
                     className={cn(
                       "grid size-7 shrink-0 place-items-center rounded-full text-caption font-semibold",
-                      i < paso ? "bg-accent-600 text-white" : i === paso ? "bg-accent-100 text-accent-700 ring-2 ring-accent-300" : "bg-surface-2 text-muted",
+                      i < paso ? "bg-accent-500 text-on-accent" : i === paso ? "bg-accent-100 text-accent-700 ring-2 ring-accent-300" : "bg-surface-2 text-muted",
                     )}
                   >
                     {i < paso ? <Check aria-hidden className="size-4" /> : i + 1}
@@ -177,7 +177,7 @@ export function ConsentimientoEditor({
               {paso === 0 && (
                 <fieldset className="flex flex-col gap-4">
                   <legend className="mb-3 text-body font-semibold">¿Quién da el permiso?</legend>
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     {(
                       [
                         ["persona", `${nombre.split(" ")[0]}, la persona`, "Lo decide ella misma."],
@@ -200,7 +200,7 @@ export function ConsentimientoEditor({
                     ))}
                   </div>
                   {otorga === "representante" && (
-                    <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                       <Campo etiqueta="Nombre del representante">
                         {(p) => <Input {...p} value={rep.nombre} name="representante" onChange={(e) => setRep({ ...rep, nombre: e.target.value })} autoComplete="off" />}
                       </Campo>
@@ -226,7 +226,7 @@ export function ConsentimientoEditor({
                   <p className="text-body">
                     Otorga: <strong>{otorga === "persona" ? nombre : `${rep.nombre} (${rep.parentesco})`}</strong>
                   </p>
-                  <ul className="grid gap-2 sm:grid-cols-2">
+                  <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {data.alcances_posibles.map((a) => (
                       <li
                         key={a}
@@ -285,7 +285,7 @@ export function ConsentimientoEditor({
       </section>
 
       <aside className="flex flex-col gap-4">
-        <section className="rounded-xl border border-border bg-bg p-4 shadow-1" aria-labelledby="hist-titulo">
+        <section className="vidrio rounded-xl border border-border bg-bg p-4 shadow-1" aria-labelledby="hist-titulo">
           <h3 id="hist-titulo" className="mb-3 flex items-center gap-2 text-body font-semibold">
             <History aria-hidden className="size-4 stroke-[1.75] text-accent-500" /> Historial de versiones
           </h3>
@@ -308,7 +308,7 @@ export function ConsentimientoEditor({
           </ol>
         </section>
         {verAuditoria && auditoria && (
-          <section className="rounded-xl border border-border bg-bg p-4 shadow-1" aria-labelledby="aud-titulo">
+          <section className="vidrio rounded-xl border border-border bg-bg p-4 shadow-1" aria-labelledby="aud-titulo">
             <h3 id="aud-titulo" className="mb-3 text-body font-semibold">
               Auditoría
             </h3>

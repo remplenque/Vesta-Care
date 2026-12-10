@@ -5,6 +5,8 @@ import { chromium } from "@playwright/test";
 const N = +(process.argv[2] ?? 60);
 const b = await chromium.launch({ args: process.env.SWIFTSHADER ? [] : ["--ignore-gpu-blocklist", "--enable-gpu", "--use-angle=gl"] });
 const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
+// TEMA=claro|oscuro: el gemelo cambia de materiales (muros opacos de día, de vidrio de noche).
+if (process.env.TEMA) await p.addInitScript((t) => localStorage.setItem("vesta-tema", t), process.env.TEMA);
 await p.route("**/api/orgs/org-los-aromos/vivo", async (route) => {
   const r = await route.fetch(); const d = await r.json();
   const base = d.personas; const out = [];

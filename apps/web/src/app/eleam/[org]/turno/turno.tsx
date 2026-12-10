@@ -1,22 +1,29 @@
 "use client";
+import { BellRing, SquareDashed } from "lucide-react";
 import dynamic from "next/dynamic";
+import { Tabs } from "radix-ui";
 import { useMemo, useState } from "react";
+import { cn } from "@/lib/cn";
 import { useVivo } from "@/lib/vivo";
-import type { Alerta } from "@/lib/tipos";
+import type { Alerta, Plano } from "@/lib/tipos";
 import { AlertQueue } from "@/components/vesta/alertas";
 import { ResidentStrip } from "@/components/vesta/resident-strip";
 import { EmptyState } from "@/components/vesta/empty-state";
 import { Segmented } from "@/components/ui/segmented";
 import { nombreZona, REGLA } from "@/lib/formato";
+import { ConsentBanner } from "@/components/vesta/consent";
+import { EditorPlano, plantilla } from "@/components/plano/editor";
 import { PanelPersona } from "./panel-persona";
 import type { ModoGemelo } from "@/components/gemelo/gemelo";
+
+type Panel = "alertas" | "plano";
 
 const Gemelo = dynamic(() => import("@/components/gemelo/gemelo"), {
   ssr: false,
   loading: () => <div className="size-full animate-pulse rounded-xl bg-surface-2/60" aria-hidden />,
 });
 
-export function Turno({ slug }: { slug: string }) {
+export function Turno({ slug, panelInicial = "alertas" }: { slug: string; panelInicial?: Panel }) {
   const org = useVivo((s) => s.org);
   const plano = useVivo((s) => s.plano);
   const personasMap = useVivo((s) => s.personas);
@@ -29,6 +36,13 @@ export function Turno({ slug }: { slug: string }) {
   const [foco, setFoco] = useState<string | null>(null);
   const [seleccion, setSeleccion] = useState<string | null>(null);
   const [alertaSel, setAlertaSel] = useState<string | null>(null);
+  // Panel derecho: la cola de alertas o el editor del plano (el gemelo de al lado muestra el borrador en vivo).
+  const [panel, setPanel] = useState<Panel>(panelInicial);
+  const [planoAbierto, setPlanoAbierto] = useState(panelInicial === "plano");
+  const [borrador, setBorrador] = useState<Plano | null>(null);
+  const planoVista = panel === "plano" && borrador ? borrador : plano;
+  // Sin plano guardado, el editor parte de la plantilla: la vista previa ya se ve en el gemelo.
+  const enBorrador = panel === "plano" && !!borrador && !!plano && JSON.stringify(borrador) !== JSON.stringify(plano);
 
   const personas = useMemo(() => orden.map((id) => personasMap[id]).filter(Boolean), [orden, personasMap]);
   const alertas = useMemo(() => Object.values(alertasMap), [alertasMap]);
@@ -37,6 +51,7 @@ export function Turno({ slug }: { slug: string }) {
   const sinDatos = personas.filter((p) => p.estado === "sin_datos").length;
   const urgentes = alertas.filter((a) => a.severidad === "critica" && a.estado === "abierta");
   const puedeGestionar = rol !== "familiar_vinculado";
+  const abiertas = alertas.filter((a) => a.estado !== "resuelta").length;
 
   const etiqueta = useMemo(() => {
     const base = `${personas.length} residentes`;
@@ -70,7 +85,7 @@ export function Turno({ slug }: { slug: string }) {
   };
 
   return (
-    <div className="flex flex-col gap-4 p-3 sm:p-5 lg:h-[calc(100dvh-56px)] lg:min-h-[640px]">
+    <div className="flex flex-col gap-4 p-3 sm:p-5 lg:h-[calc(100dvh-64px)] lg:min-h-[640px]">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="text-h1 font-bold">Turno</h1>
         <p className="tnum text-small text-muted">
@@ -104,11 +119,11 @@ export function Turno({ slug }: { slug: string }) {
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,65fr)_minmax(320px,35fr)]">
+      <div className="grid grid-cols-1 min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,65fr)_minmax(320px,35fr)]">
         <div className="relative min-h-[360px] overflow-hidden rounded-xl border border-border bg-surface shadow-1">
-          {plano ? (
+          {planoVista ? (
             <Gemelo
-              plano={plano}
+              plano={planoVista}
               personas={personas}
               alertas={alertas}
               modo={modo}
@@ -124,9 +139,14 @@ export function Turno({ slug }: { slug: string }) {
               Arma el plano en minutos con la plantilla de pasillo y habitaciones.
             </EmptyState>
           )}
-          <p className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-bg/85 px-2.5 py-1 text-caption text-muted">
+          <p className="vidrio-flotante pointer-events-none absolute bottom-3 left-3 rounded-full border border-border px-3 py-1 text-caption text-muted">
             {modo === "3d" ? "Arrastra para girar · rueda para acercar" : "Arrastra para mover · rueda para acercar"}
           </p>
+          {enBorrador && (
+            <p className="pointer-events-none absolute left-3 top-3 animate-aparece rounded-full border border-warn/40 bg-warn-bg px-3 py-1 text-caption font-semibold text-warn">
+              Vista previa del plano · sin guardar
+            </p>
+          )}
           {seleccion && personasMap[seleccion] && (
             <PanelPersona
               persona={personasMap[seleccion]}
@@ -138,26 +158,78 @@ export function Turno({ slug }: { slug: string }) {
             />
           )}
         </div>
-        {/* En teléfono la cola va primero: una alerta urgente no puede quedar bajo el plano. */}
-        <div className="flex min-h-0 flex-col rounded-xl border border-border bg-bg p-4 shadow-1 max-lg:order-first">
-          <AlertQueue
-            alertas={alertasMap}
-            zonas={plano?.zonas}
-            seleccionada={alertaSel}
-            onSeleccionar={elegirAlerta}
-            puedeGestionar={puedeGestionar}
-            vacia={
-              <EmptyState titulo="Todo en calma por ahora" className="my-auto">
-                <span className="tnum">
-                  {conSenal} residentes con señal{sinMon ? ` · ${sinMon} sin monitoreo` : ""}
-                </span>
-              </EmptyState>
-            }
-          />
-        </div>
+        {/* En teléfono el panel va primero: una alerta urgente no puede quedar bajo el plano. */}
+        <Tabs.Root
+          value={panel}
+          onValueChange={(v) => {
+            setPanel(v as Panel);
+            if (v === "plano") setPlanoAbierto(true);
+          }}
+          className="vidrio flex min-h-0 flex-col rounded-xl border border-border bg-bg p-4 shadow-1 max-lg:order-first"
+        >
+          <Tabs.List aria-label="Panel del turno" className="mb-3 grid grid-cols-2 gap-1 rounded-full border border-border bg-campo p-1">
+            {([
+              { valor: "alertas", texto: "Alertas", icono: BellRing },
+              { valor: "plano", texto: "Plano", icono: SquareDashed },
+            ] as const).map(({ valor, texto, icono: I }) => (
+              <Tabs.Trigger
+                key={valor}
+                value={valor}
+                className="flex h-9 items-center justify-center gap-2 rounded-full text-small font-semibold text-muted transition-[background-color,color,box-shadow] duration-[var(--dur)] ease-resorte hover:text-text focus-visible:shadow-focus focus-visible:outline-none data-[state=active]:bg-accent-500 data-[state=active]:text-on-accent data-[state=active]:shadow-acento max-sm:h-11"
+              >
+                <I aria-hidden className="size-4 stroke-[2]" />
+                {texto}
+                {valor === "alertas" && abiertas > 0 && (
+                  <span
+                    className={cn(
+                      "tnum grid min-w-5 place-items-center rounded-full px-1.5 text-[12px] font-bold leading-5",
+                      urgentes.length ? "bg-crit-dot text-fondo" : panel === "alertas" ? "bg-fondo text-text" : "bg-surface-2 text-text",
+                    )}
+                  >
+                    {abiertas}
+                  </span>
+                )}
+              </Tabs.Trigger>
+            ))}
+          </Tabs.List>
+          <Tabs.Content value="alertas" forceMount className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden focus-visible:outline-none">
+            <AlertQueue
+              alertas={alertasMap}
+              zonas={plano?.zonas}
+              seleccionada={alertaSel}
+              onSeleccionar={elegirAlerta}
+              puedeGestionar={puedeGestionar}
+              tituloOculto
+              vacia={
+                <EmptyState titulo="Todo en calma por ahora" className="my-auto">
+                  <span className="tnum">
+                    {conSenal} residentes con señal{sinMon ? ` · ${sinMon} sin monitoreo` : ""}
+                  </span>
+                </EmptyState>
+              }
+            />
+          </Tabs.Content>
+          <Tabs.Content value="plano" forceMount className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-1 data-[state=inactive]:hidden focus-visible:outline-none">
+            <h2 className="text-h3 font-semibold">Editar el plano</h2>
+            <p className="mb-3 text-small text-muted">Arrastra zonas sobre la grilla de 1 m. El gemelo muestra cada cambio al instante; se guarda para todos al presionar Guardar.</p>
+            {rol !== "director" && <ConsentBanner className="mb-3">Solo la dirección puede guardar cambios en el plano.</ConsentBanner>}
+            {planoAbierto && org?.sitio && (
+              <EditorPlano
+                key={`${plano?.zonas.length}:${plano?.version}`}
+                inicial={plano ?? plantilla(6)}
+                sitioId={org.sitio.id}
+                pro={pro}
+                compacto
+                activo={panel === "plano"}
+                onCambio={setBorrador}
+                onSeleccion={setFoco}
+              />
+            )}
+          </Tabs.Content>
+        </Tabs.Root>
       </div>
 
-      <div className="rounded-xl border border-border bg-bg px-2 py-1 shadow-1">
+      <div className="vidrio rounded-xl border border-border bg-bg px-2 py-1 shadow-1">
         <ResidentStrip personas={personas} seleccionada={seleccion} onSeleccionar={(p) => elegirPersona(p.id)} />
       </div>
       <span className="sr-only" aria-live="assertive">

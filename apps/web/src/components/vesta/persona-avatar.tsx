@@ -48,7 +48,7 @@ export function PersonaAvatar({
         {iniciales}
       </span>
       {sinMon && (
-        <span className="absolute -bottom-0.5 -right-0.5 grid size-4 place-items-center rounded-full bg-nodata text-white">
+        <span className="absolute -bottom-0.5 -right-0.5 grid size-4 place-items-center rounded-full bg-nodata text-fondo">
           <Lock className="size-2.5 stroke-[2.5]" aria-hidden />
         </span>
       )}

@@ -3,8 +3,10 @@ import { keepPreviousData, QueryClient, QueryClientProvider } from "@tanstack/re
 import { useState, type ReactNode } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Avisos } from "@/components/vesta/avisos";
+import { useBrillo } from "@/lib/brillo";
 
 export function Providers({ children }: { children: ReactNode }) {
+  useBrillo();
   const [qc] = useState(
     () =>
       new QueryClient({

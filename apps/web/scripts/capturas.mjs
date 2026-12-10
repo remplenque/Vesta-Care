@@ -37,12 +37,13 @@ const PANTALLAS = [
   { nombre: "turno", como: "paula@losaromos.demo", ruta: "/eleam/org-los-aromos/turno" },
   { nombre: "residentes", como: "paula@losaromos.demo", ruta: "/eleam/org-los-aromos/residentes" },
   { nombre: "residente-ficha", como: "paula@losaromos.demo", ruta: `/eleam/org-los-aromos/residentes/${SERGIO}` },
-  { nombre: "plano", como: "paula@losaromos.demo", ruta: "/eleam/org-los-aromos/plano" },
+  { nombre: "turno-3d", como: "marcelo@santaclara.demo", ruta: "/eleam/org-santa-clara/turno" },
+  { nombre: "plano", como: "paula@losaromos.demo", ruta: "/eleam/org-los-aromos/turno?panel=plano" },
   { nombre: "dispositivos", como: "paula@losaromos.demo", ruta: "/eleam/org-los-aromos/dispositivos" },
-  { nombre: "traslados", como: "paula@losaromos.demo", ruta: "/eleam/org-los-aromos/traslados" },
-  { nombre: "planes", como: "paula@losaromos.demo", ruta: "/eleam/org-los-aromos/planes" },
-  { nombre: "consentimientos", como: "paula@losaromos.demo", ruta: "/eleam/org-los-aromos/consentimientos" },
-  { nombre: "bitacora", como: "paula@losaromos.demo", ruta: "/eleam/org-los-aromos/bitacora" },
+  { nombre: "traslados", como: "paula@losaromos.demo", ruta: "/eleam/org-los-aromos/registro?ver=traslados" },
+  { nombre: "perfil", como: "paula@losaromos.demo", ruta: "/eleam/org-los-aromos/perfil" },
+  { nombre: "consentimientos", como: "paula@losaromos.demo", ruta: "/eleam/org-los-aromos/registro?ver=consentimientos" },
+  { nombre: "bitacora", como: "paula@losaromos.demo", ruta: "/eleam/org-los-aromos/registro?ver=bitacora" },
   { nombre: "familia-hoy", como: "carolina@familia.demo", ruta: "/familia/org-fam-gonzalez/hoy" },
   { nombre: "familia-vinculada", como: "claudia@familia.demo", ruta: null },
   { nombre: "familia-persona", como: "carolina@familia.demo", ruta: `/familia/org-fam-gonzalez/persona/${ROSA}` },
@@ -62,15 +63,21 @@ const TAMANOS = [
   { sufijo: "390", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
 ];
 const solo = process.argv[2]?.split(",");
+// Todo en el tema oscuro (nombre-ancho.png) y las pantallas clave también en el claro (nombre-claro-ancho.png).
+const CLARO = new Set(["inicio", "turno", "turno-3d", "plano", "residentes", "bitacora", "perfil", "dispositivos", "familia-hoy", "familia-persona"]);
+const TEMAS = ["oscuro", "claro"];
 
 
 const nav = await chromium.launch();
 let errores = 0;
+for (const tema of TEMAS)
 for (const t of TAMANOS) {
   for (const p of PANTALLAS) {
     if (solo && !solo.includes(p.nombre)) continue;
+    if (tema === "claro" && !CLARO.has(p.nombre)) continue;
     const ctx = await nav.newContext({ ...t, deviceScaleFactor: 1, locale: "es-CL", timezoneId: "America/Santiago", reducedMotion: "reduce" });
     const page = await ctx.newPage();
+    await page.addInitScript((x) => localStorage.setItem("vesta-tema", x), tema);
     page.on("pageerror", (e) => (errores++, console.error(`${p.nombre}@${t.sufijo}: ${e.message}`)));
     if (p.como) {
       await page.goto(`${WEB}/entrar?como=${encodeURIComponent(p.como)}${p.ruta ? `&ir=${encodeURIComponent(p.ruta)}` : ""}`);
@@ -81,7 +88,7 @@ for (const t of TAMANOS) {
     await page.waitForLoadState("networkidle").catch(() => {});
   await page.addStyleTag({ content: "nextjs-portal{display:none!important}" }); // indicador de next dev
     await page.waitForTimeout(1_200);
-    const archivo = join(OUT, `${p.nombre}-${t.sufijo}.png`);
+    const archivo = join(OUT, `${p.nombre}${tema === "claro" ? "-claro" : ""}-${t.sufijo}.png`);
     await page.screenshot({ path: archivo, fullPage: t.sufijo === "390", timeout: 60_000 });
     console.log("captura", archivo);
     await ctx.close();

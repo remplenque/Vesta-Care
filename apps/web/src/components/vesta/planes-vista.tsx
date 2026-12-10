@@ -54,7 +54,7 @@ export function PlanesVista({ slug, modoInicial }: { slug: string; modoInicial: 
           { valor: "FAMILIA", texto: "Familias" },
         ]}
       />
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         {ids.map((id) => (
           <PlanCard
             key={id}
@@ -66,7 +66,7 @@ export function PlanesVista({ slug, modoInicial }: { slug: string; modoInicial: 
         ))}
       </div>
       {cf && (
-        <section className="grid gap-5 rounded-xl border border-border bg-accent-50 p-6 md:grid-cols-[1fr_auto] md:items-center">
+        <section className="grid grid-cols-1 gap-5 rounded-xl border border-border bg-accent-50 p-6 md:grid-cols-[1fr_auto] md:items-center">
           <div className="flex gap-4">
             <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-bg text-accent-600 shadow-1">
               <HeartHandshake aria-hidden className="size-6 stroke-[1.75]" />

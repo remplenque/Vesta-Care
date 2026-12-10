@@ -70,7 +70,7 @@ export default function Trasladar() {
             <span
               className={cn(
                 "grid size-7 shrink-0 place-items-center rounded-full text-caption font-semibold",
-                i < paso ? "bg-accent-600 text-white" : i === paso ? "bg-accent-100 text-accent-700 ring-2 ring-accent-300" : "bg-surface-2 text-muted",
+                i < paso ? "bg-accent-500 text-on-accent" : i === paso ? "bg-accent-100 text-accent-700 ring-2 ring-accent-300" : "bg-surface-2 text-muted",
               )}
             >
               {i < paso ? <Check aria-hidden className="size-4" /> : i + 1}
@@ -80,7 +80,7 @@ export default function Trasladar() {
           </li>
         ))}
       </ol>
-      <section className="rounded-xl border border-border bg-bg p-5 shadow-1">
+      <section className="vidrio rounded-xl border border-border bg-bg p-5 shadow-1">
         {paso === 0 && (
           <fieldset className="flex flex-col gap-3">
             <legend className="mb-3 text-body font-semibold">¿A qué residencia?</legend>

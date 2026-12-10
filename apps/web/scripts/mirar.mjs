@@ -1,5 +1,6 @@
 // Uso: node scripts/mirar.mjs <email|-> <ruta> <salida.png> [ancho] [alto] [esperaMs]
 // Entra como el usuario demo (token en localStorage) y toma una captura. Imprime errores de consola.
+// TEMA=claro|oscuro fija el tema (sin TEMA, el del sistema: claro en Chromium sin preferencia).
 import { chromium } from "@playwright/test";
 
 const [email, ruta, salida, ancho = "1440", alto = "900", espera = "2500"] = process.argv.slice(2);
@@ -9,6 +10,7 @@ const API = process.env.API_URL ?? "http://localhost:8000";
 const nav = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const ctx = await nav.newContext({ viewport: { width: +ancho, height: +alto }, deviceScaleFactor: 1, reducedMotion: process.env.REDUCED ? "reduce" : "no-preference" });
 const page = await ctx.newPage();
+if (process.env.TEMA) await page.addInitScript((t) => localStorage.setItem("vesta-tema", t), process.env.TEMA);
 const errores = [];
 page.on("console", (m) => m.type() === "error" && errores.push(m.text()));
 page.on("pageerror", (e) => errores.push(String(e)));

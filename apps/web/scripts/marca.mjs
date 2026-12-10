@@ -7,11 +7,11 @@ import { dirname, join } from "node:path";
 
 const WEB = process.env.WEB_URL ?? "http://localhost:3000";
 const PUB = join(dirname(fileURLToPath(import.meta.url)), "..", "public");
-const D = "M9.5 26.5H8.75A1.75 1.75 0 0 1 7 24.75V14.2L16 6.5l9 7.7v10.55a1.75 1.75 0 0 1-1.75 1.75H16c-2.6 0-4.1-1.7-4.1-3.7 0-2.5 2.3-3.6 3-6.1 1.4 1.1 1.7 2.5 1.4 3.7 1.1-.55 1.9-1.45 2.2-2.45 1.7 1.45 2.4 3.1 2.4 4.7 0 2.1-1.5 3.85-4.6 3.85";
-
+// Favicon SVG: el símbolo "casa que conversa" (components/marca/marca.tsx) con los valores de los tokens --marca-*.
+const CASA = "M256 92 L424 218 Q432 224 432 236 L432 368 Q432 396 404 396 L220 396 L150 446 L164 396 L108 396 Q80 396 80 368 L80 236 Q80 224 88 218 Z";
 writeFileSync(
   join(PUB, "favicon.svg"),
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none"><style>path{stroke:#6a5d9c}@media (prefers-color-scheme:dark){path{stroke:#b9b0d6}}</style><path d="${D}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>\n`,
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#06190f"/><g transform="translate(26 15) scale(0.9)"><path d="${CASA}" fill="#bdf26b" stroke="#0a1f10" stroke-width="14" stroke-linejoin="round"/><ellipse cx="216" cy="290" rx="15" ry="24" fill="#0a1f10"/><ellipse cx="296" cy="290" rx="15" ry="24" fill="#0a1f10"/></g></svg>\n`,
 );
 
 const b = await chromium.launch();
@@ -19,7 +19,7 @@ async function foto(ruta, ancho, alto, salida, transparente = false) {
   const p = await b.newPage({ viewport: { width: ancho, height: alto }, deviceScaleFactor: 1 });
   await p.goto(`${WEB}${ruta}`, { waitUntil: "networkidle" });
   await p.evaluate(() => document.fonts.ready);
-  await p.addStyleTag({ content: "nextjs-portal{display:none!important}" + (transparente ? "html,body{background:transparent!important}" : "") });
+  await p.addStyleTag({ content: "nextjs-portal{display:none!important}" + (transparente ? "html,body{background:transparent!important}body::before,body::after{display:none!important}" : "") });
   await p.screenshot({ path: join(PUB, salida), omitBackground: transparente, clip: { x: 0, y: 0, width: ancho, height: alto } });
   await p.close();
   console.log("ok", salida);

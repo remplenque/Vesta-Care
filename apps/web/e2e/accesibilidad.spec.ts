@@ -9,12 +9,16 @@ const AROMOS = "org-los-aromos";
 const PANTALLAS = [
   { nombre: "turno", como: "paula@losaromos.demo", ruta: `/eleam/${AROMOS}/turno` },
   { nombre: "residentes", como: "paula@losaromos.demo", ruta: `/eleam/${AROMOS}/residentes` },
-  { nombre: "consentimientos ELEAM", como: "paula@losaromos.demo", ruta: `/eleam/${AROMOS}/consentimientos` },
-  { nombre: "bitácora", como: "paula@losaromos.demo", ruta: `/eleam/${AROMOS}/bitacora` },
+  { nombre: "consentimientos ELEAM", como: "paula@losaromos.demo", ruta: `/eleam/${AROMOS}/registro?ver=consentimientos` },
+  { nombre: "bitácora", como: "paula@losaromos.demo", ruta: `/eleam/${AROMOS}/registro?ver=bitacora` },
+  { nombre: "perfil y planes", como: "paula@losaromos.demo", ruta: `/eleam/${AROMOS}/perfil` },
   { nombre: "familia hoy", como: "carolina@familia.demo", ruta: "/familia/org-fam-gonzalez/hoy" },
   { nombre: "familia consentimiento", como: "carolina@familia.demo", ruta: "/familia/org-fam-gonzalez/consentimiento" },
   { nombre: "familia alertas", como: "carolina@familia.demo", ruta: "/familia/org-fam-gonzalez/alertas" },
 ];
+
+/** Fija el tema antes de cargar (lo que haría la preferencia guardada). */
+const fijarTema = (page: Page, tema: "claro" | "oscuro") => page.addInitScript((t) => localStorage.setItem("vesta-tema", t), tema);
 
 async function auditar(page: Page) {
   const r = await new AxeBuilder({ page })
@@ -27,6 +31,16 @@ async function auditar(page: Page) {
 
 /** Controles visibles de menos de 44 × 44 px (WCAG 2.5.5, exigido por el prompt de diseño en teléfono). */
 async function controlesChicos(page: Page) {
+  // Medir en reposo: las entradas (página, avisos, píldora urgente) escalan o desplazan un instante. Los loops
+  // (punto en vivo, pulso de alerta) no terminan nunca y no cambian el tamaño de un control.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => Number.isFinite(Number(a.effect?.getComputedTiming().endTime)))
+        .map((a) => a.finished.catch(() => {})),
+    ),
+  );
   return page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>("button, a[href], [role=button], input:not([type=hidden]), select, [role=tab], [role=radio]")]
       // fuera: indicador de dev de Next, pines del gemelo (su alternativa es la franja de residentes),
@@ -53,13 +67,17 @@ test.describe("accesibilidad", () => {
     await demo.velocidad(1);
   });
 
-  for (const p of PANTALLAS) {
-    test(`axe AA sin violaciones · ${p.nombre}`, async ({ page }) => {
-      await entrar(page, p.como, p.ruta);
-      await page.waitForLoadState("networkidle").catch(() => {});
-      expect(await auditar(page)).toEqual([]);
-    });
-  }
+  // Los dos temas: el oscuro ("vidrio de bosque") y el claro ("vidrio de día").
+  for (const tema of ["oscuro", "claro"] as const)
+    for (const p of PANTALLAS) {
+      test(`axe AA sin violaciones · ${p.nombre} · ${tema}`, async ({ page }) => {
+        await fijarTema(page, tema);
+        await entrar(page, p.como, p.ruta);
+        await page.waitForLoadState("networkidle").catch(() => {});
+        await expect(page.locator("html")).toHaveAttribute("data-tema", tema);
+        expect(await auditar(page)).toEqual([]);
+      });
+    }
 
   test("teclado: cola de alertas y diálogo Resolver", async ({ page }) => {
     await entrar(page, "paula@losaromos.demo", `/eleam/${AROMOS}/turno`);

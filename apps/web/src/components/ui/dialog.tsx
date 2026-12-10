@@ -36,13 +36,13 @@ export function DialogContent({
   const origen = useRef<HTMLElement | null>(null);
   return (
     <D.Portal>
-      <D.Overlay className="fixed inset-0 z-50 bg-text/20 data-[state=open]:animate-[entra_var(--dur)_var(--ease)]" />
+      <D.Overlay className="fixed inset-0 z-50 bg-velo backdrop-blur-[3px] data-[state=open]:animate-[entra_var(--dur)_var(--ease)]" />
       <D.Content
         className={cn(
-          "fixed z-50 border border-border bg-bg shadow-2 focus:outline-none",
+          "vidrio-flotante fixed z-50 border border-border-strong shadow-2 focus:outline-none",
           lateral
             ? "inset-y-0 right-0 w-full max-w-md overflow-y-auto overscroll-contain rounded-l-xl data-[state=open]:animate-[entra-lateral_var(--dur-slow)_var(--ease)]"
-            : "left-1/2 top-1/2 w-[calc(100vw-32px)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-xl data-[state=open]:animate-[entra_var(--dur)_var(--ease)]",
+            : "left-1/2 top-1/2 w-[calc(100vw-32px)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-xl data-[state=open]:animate-[aparece-centro_var(--dur-slow)_var(--ease-resorte)]",
           className,
         )}
         {...p}
@@ -61,7 +61,7 @@ export function DialogContent({
       >
         <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
           <div>
-            <D.Title className="font-display text-h3 font-semibold">{titulo}</D.Title>
+            <D.Title className="font-display text-h3 font-bold">{titulo}</D.Title>
             {descripcion ? (
               <D.Description className="mt-1 text-small text-muted">{descripcion}</D.Description>
             ) : (

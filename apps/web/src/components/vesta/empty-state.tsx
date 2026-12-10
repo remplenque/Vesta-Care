@@ -1,20 +1,20 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { CASA_D } from "@/components/marca/marca";
 
-/** Ilustración lineal mínima en accent-300: un hogar en calma con una llama suave. */
+/** Ilustración de calma: la casa que conversa, en línea lima apagada, con los ojos cerrados bajo la luna. */
 export function IlustracionCalma({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 120 80" fill="none" className={cn("h-20 w-[120px] text-accent-300", className)} aria-hidden>
-      <path d="M8 70h104" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
-      <path d="M30 70V40l30-22 30 22v30" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" strokeLinecap="round" />
-      <path
-        d="M60 60c-6 0-9-4-9-8.5 0-5 4.5-7.5 6-12 2.5 2.5 3 5 2.5 7.5 2.5-1 4-3 4.5-5 3.5 3 5 6.5 5 9.5 0 5-3 8.5-9 8.5z"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinejoin="round"
-      />
-      <circle cx="98" cy="22" r="5" stroke="currentColor" strokeWidth="1.75" />
-      <path d="M14 58c4-6 10-6 14 0" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+      <path d="M8 72h104" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" opacity={0.6} />
+      <g transform="translate(16.4 -4.6) scale(0.17)">
+        <path d={CASA_D} fill="var(--accent-50)" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        <path d="M198 296q18 14 36 0M278 296q18 14 36 0" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        <path d="M226 350q30 16 60 0" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      </g>
+      <path d="M101 15.5a6.5 6.5 0 1 0 5 10.6 5.2 5.2 0 0 1-5-10.6z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+      <circle cx="88" cy="12" r="1" fill="currentColor" />
+      <circle cx="110" cy="36" r="1" fill="currentColor" />
     </svg>
   );
 }
@@ -35,7 +35,7 @@ export function EmptyState({
   return (
     <div className={cn("flex flex-col items-center justify-center gap-3 px-6 py-10 text-center", className)}>
       {ilustracion && <IlustracionCalma />}
-      <p className="font-display text-h3 font-semibold text-text">{titulo}</p>
+      <p className="font-display text-h3 font-bold text-text">{titulo}</p>
       {children && <div className="max-w-sm text-small text-muted">{children}</div>}
       {accion}
     </div>

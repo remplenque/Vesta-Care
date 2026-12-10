@@ -1,5 +1,9 @@
 # Brasa Quieta — filosofía visual
 
+> Escrita para la primera versión (tema claro, acento lavanda). Desde el rediseño "Vidrio de bosque" (D-036, D-037)
+> la misma idea —una sola fuente de luz, todo lo demás en reposo— se dibuja de noche: fondo bosque, aurora quieta y
+> el símbolo lima como única luz de la lámina (`apps/web/src/app/marca/og`).
+
 *Movimiento para las piezas de marca de Vesta Care (imagen OG, íconos, portadas). Generado con la skill `canvas-design`.*
 
 **Brasa Quieta** cree que la calma se puede dibujar con exactitud. Una composición es una maqueta en miniatura

@@ -12,7 +12,7 @@ export function Avisos() {
         return (
           <div
             key={a.id}
-            className="pointer-events-auto flex animate-entra items-start gap-3 rounded-lg border border-border bg-bg px-4 py-3 shadow-2"
+            className="vidrio-flotante pointer-events-auto flex animate-aparece items-start gap-3 rounded-lg border border-border-strong px-4 py-3 shadow-2"
           >
             <Icono
               aria-hidden

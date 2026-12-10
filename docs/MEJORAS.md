@@ -58,9 +58,9 @@ esto es lo que falta para pasar de una demo convincente a un piloto con resident
 - **Rondas programadas** con check-in por residente desde el teléfono de la cuidadora, que alimentan la bitácora. (M)
 - **Modo estación:** pantalla completa, sonido de alerta configurable y distinguible por severidad, reconocer con un
   toque grande, protector de pantalla que nunca tapa una crítica. (M)
-- **Modo oscuro para el turno noche:** los tokens ya están centralizados; basta con redefinirlos bajo
-  `[data-theme="dark"]`, validar contrastes con la prueba de tokens y una paleta del gemelo de noche. Una pantalla
-  blanca a las 3 AM encandila. (M)
+- ~~Modo oscuro para el turno noche~~ — hecho (D-036, D-040): oscuro y claro con los mismos tokens.
+- **Tema automático por hora del turno:** pasar a oscuro al empezar el turno noche y a claro en la mañana, según el
+  horario de la residencia, salvo que la persona haya elegido uno. (S)
 - **App de la cuidadora** (PWA) con notificaciones y la ficha del residente en la mano. (L)
 
 ### Familia
@@ -77,7 +77,19 @@ esto es lo que falta para pasar de una demo convincente a un piloto con resident
 - **Gemelo navegable sin mouse:** lista de zonas con flechas (zona → residentes) sincronizada con la cámara, además de la
   tira de residentes. Descripción textual del estado del plano para lectores de pantalla. (M)
 - Sonidos de alerta accesibles (patrón, no solo tono) y vibración en móvil. (S)
-- Agregar la ficha de residente, el plano y los traslados a la suite axe (hoy cubre 7 pantallas). (S)
+- Agregar la ficha de residente, el panel Plano y los traslados a la suite axe (hoy cubre 8 pantallas × 2 temas). (S)
+- ~~Variante "vidrio de día"~~ — hecho (D-040): botón sol/luna en las barras y Apariencia en el perfil de ELEAM y en
+  Ajustes de Familia. Pendiente: capturas del tema claro en la regresión visual por píxel. (S)
+- **Gemelo más real:** sombras suaves de contacto bajo muebles y árboles, ventanas y puertas con marco en los muros,
+  ciclo de luz según la hora virtual (atardecer al final del turno de tarde), y más tipos de mueble desde el editor
+  (dejar que la residencia ubique camas y mesas). (M)
+- **Editor del plano en el panel:** arrastrar zonas desde la grilla compacta al gemelo grande (hoy se edita en la
+  grilla y el gemelo es vista previa), y deshacer/rehacer con historial visible. (M)
+- **Explicadores con el tema nuevo:** las láminas de `public/explicadores/*.html` (anatomy, machine, teardown, anima,
+  factory, SeeCode) siguen en el estilo claro anterior; regenerarlas con fondo bosque y acento lima, o enmarcarlas en
+  una tarjeta clara a propósito. (M)
+- Medir `backdrop-filter` en PCs de estación reales (GPU integrada vieja) con el gemelo abierto; si baja de 60 fps,
+  `useBrillo` y el desenfoque se apagan con una clase en `<html>` según un benchmark corto al cargar. (S)
 
 ### Datos
 - **Línea base personal:** comparar a cada persona con su propio patrón (sueño, pasos, FC en reposo) en vez de solo con

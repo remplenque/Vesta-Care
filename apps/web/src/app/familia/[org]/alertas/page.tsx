@@ -36,7 +36,7 @@ export default function AlertasFamilia() {
       {data.length === 0 && <EmptyState titulo="Sin alertas">Cuando el reloj avise algo, aparecerá aquí.</EmptyState>}
       <ol className="flex flex-col gap-2">
         {resto.map((a) => (
-          <li key={a.id} className={cn("flex flex-wrap items-center gap-3 rounded-lg border border-border bg-bg px-4 py-3", a.estado === "resuelta" && "text-muted")}>
+          <li key={a.id} className={cn("vidrio flex flex-wrap items-center gap-3 rounded-lg border border-border bg-bg px-4 py-3", a.estado === "resuelta" && "text-muted")}>
             <SeveridadBadge severidad={a.severidad} />
             <div className="min-w-0 flex-1">
               <p className="text-small text-text">

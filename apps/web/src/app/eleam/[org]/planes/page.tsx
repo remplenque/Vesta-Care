@@ -1,14 +1,7 @@
-"use client";
-import { useParams } from "next/navigation";
-import { Encabezado, Pagina } from "@/components/vesta/encabezado";
-import { PlanesVista } from "@/components/vesta/planes-vista";
+import { redirect } from "next/navigation";
 
-export default function Planes() {
-  const { org } = useParams<{ org: string }>();
-  return (
-    <Pagina>
-      <Encabezado titulo="Planes" descripcion="Empezar no cuesta nada. Crecer, cuando lo necesites." />
-      <PlanesVista slug={org} modoInicial="ELEAM" />
-    </Pagina>
-  );
+/** Ruta antigua: los planes viven ahora dentro del perfil. */
+export default async function Page({ params }: PageProps<"/eleam/[org]/planes">) {
+  const { org } = await params;
+  redirect(`/eleam/${org}/perfil#planes`);
 }

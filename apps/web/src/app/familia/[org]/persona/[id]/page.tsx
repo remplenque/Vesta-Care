@@ -46,13 +46,13 @@ export default function PersonaFamilia() {
       ) : (
         <ConsentBanner>Sin consentimiento vigente: no hay datos que mostrar.</ConsentBanner>
       )}
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <section id="ubicacion" aria-labelledby="ubic-t" className="scroll-mt-24">
           <h2 id="ubic-t" className="mb-3 text-h3 font-semibold">
             Dónde está
           </h2>
           {vinculado ? (
-            <p className="rounded-lg border border-border bg-bg p-4 text-body">
+            <p className="vidrio rounded-lg border border-border bg-bg p-4 text-body">
               En {p.org_nombre}. <span className="text-muted">La residencia cuida su ubicación exacta.</span>
             </p>
           ) : !p.alcances.includes("ubicacion") ? (
@@ -67,7 +67,7 @@ export default function PersonaFamilia() {
           <h2 id="ev-t" className="mb-3 text-h3 font-semibold">
             Hoy
           </h2>
-          <div className="rounded-lg border border-border bg-bg p-4">
+          <div className="vidrio rounded-lg border border-border bg-bg p-4">
             <Timeline personaId={id} limite={10} />
           </div>
         </section>

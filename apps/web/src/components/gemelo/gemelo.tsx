@@ -1,12 +1,32 @@
 "use client";
-// Gemelo de la residencia: maqueta de arcilla pastel (prompt de diseño §6, spec §10).
+// Gemelo de la residencia: una maqueta de arquitectura sobre su terreno (pasto, árboles, sendero), con muebles que
+// dicen qué es cada sala. De día, muros blancos; de noche, muros de vidrio con filo de luz. Spec §10.
 import { CameraControls, CameraControlsImpl, Instance, Instances } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { memo, useEffect, useMemo, useRef, useSyncExternalStore, type RefObject } from "react";
-import { Box3, Color, MathUtils, Vector3, type Group, type Mesh, type MeshBasicMaterial, type Object3D } from "three";
-import type { Alerta, Estado, Persona, Plano, Severidad } from "@/lib/tipos";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type RefObject } from "react";
+import {
+  Box3,
+  BoxGeometry,
+  Color,
+  ConeGeometry,
+  CylinderGeometry,
+  IcosahedronGeometry,
+  MathUtils,
+  Object3D,
+  SphereGeometry,
+  Vector3,
+  type BufferGeometry,
+  type Group,
+  type InstancedMesh,
+  type Mesh,
+  type MeshBasicMaterial,
+} from "three";
+import type { Alerta, Estado, Persona, Plano, Severidad, Zona } from "@/lib/tipos";
+import { useTema } from "@/lib/tema";
 import { centro, limites, muros, posicionesMarcadores, GROSOR_MURO, type Limites } from "./geometria";
-import { ESTADO_TOKEN, ZONA_TOKEN, color } from "./colores";
+import { azar, bancasPatio, muebles, parcela, sendero, vegetacion, type MaterialMueble, type Mueble, type Parcela, type Planta } from "./entorno";
+import { ESTADO_TOKEN, ZONA_TOKEN, color, numero } from "./colores";
+import { textura, type TipoTextura } from "./texturas";
 import { PersonaAvatar } from "@/components/vesta/persona-avatar";
 import { cn } from "@/lib/cn";
 
@@ -66,6 +86,7 @@ type Registro = {
 
 export default function Gemelo(props: PropsGemelo) {
   const reducido = useMovimientoReducido();
+  const tema = useTema();
   const hayCritica = props.personas.some((p) => p.estado === "critica");
   const orto = props.modo === "2.5d";
   const raiz = useRef<HTMLDivElement>(null);
@@ -77,16 +98,24 @@ export default function Gemelo(props: PropsGemelo) {
     else registroRef.current.elementos.delete(id);
   };
   return (
-    <div data-gemelo className={cn("overflow-hidden", props.className)} role="group" aria-roledescription="plano" aria-label={props.etiqueta}>
+    <div
+      data-gemelo
+      className={cn("overflow-hidden", props.className)}
+      style={{ background: "linear-gradient(180deg, var(--gemelo-cielo-alto), var(--gemelo-cielo-bajo) 70%)" }}
+      role="group"
+      aria-roledescription="plano"
+      aria-label={props.etiqueta}
+    >
+      {/* El lienzo se rearma al cambiar de modo o de tema: los colores, luces y texturas salen de los tokens. */}
       <Canvas
-        key={props.modo}
+        key={`${props.modo}-${tema}`}
         shadows
         flat
         orthographic={orto}
         dpr={[1, 2]}
         frameloop={hayCritica && !reducido ? "always" : "demand"}
         camera={orto ? { position: [30, 30, 30], zoom: 24, near: -200, far: 400 } : { position: [22, 24, 26], fov: 35, near: 0.5, far: 400 }}
-        gl={{ antialias: true, powerPreference: "high-performance" }}
+        gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
         aria-hidden
       >
         <Escena {...props} reducido={reducido} registroRef={registroRef} sev={sev} />
@@ -104,9 +133,9 @@ export default function Gemelo(props: PropsGemelo) {
                 className={cn(
                   "absolute left-0 top-0 whitespace-nowrap will-change-transform",
                   s === "critica"
-                    ? "rounded-full bg-crit-bg px-2 py-0.5 text-caption font-semibold text-crit shadow-1"
+                    ? "rounded-full border border-crit/60 bg-fondo/85 px-2 py-0.5 text-caption font-semibold text-crit shadow-crit"
                     : s === "atencion"
-                      ? "rounded-full bg-warn-bg px-2 py-0.5 text-caption font-semibold text-warn shadow-1"
+                      ? "rounded-full border border-warn/60 bg-fondo/85 px-2 py-0.5 text-caption font-semibold text-warn shadow-1"
                       : z.tipo === "habitacion"
                         ? "text-caption font-medium text-muted opacity-0 transition-opacity duration-[var(--dur)] group-data-[cerca=1]/capa:opacity-100"
                         : "text-caption font-medium text-muted",
@@ -130,7 +159,7 @@ export default function Gemelo(props: PropsGemelo) {
             tabIndex={-1}
             onClick={() => props.onSeleccionar?.(p.id)}
             className={cn(
-              "pointer-events-auto absolute left-0 top-0 grid cursor-pointer place-items-center rounded-full bg-bg p-0.5 shadow-2 will-change-transform",
+              "pointer-events-auto absolute left-0 top-0 grid cursor-pointer place-items-center rounded-full bg-fondo p-0.5 shadow-2 will-change-transform",
               props.seleccion === p.id && "z-10 shadow-focus",
             )}
             style={{ visibility: "hidden" }}
@@ -195,38 +224,56 @@ function Escena({
   sev,
 }: PropsGemelo & { reducido: boolean; registroRef: RefObject<Registro>; sev: Map<string, Severidad> }) {
   const L = useMemo(() => limites(plano), [plano]);
+  const P = useMemo(() => parcela(plano), [plano]);
   const pro = modo === "3d";
-  const alturaMuro = pro ? 1.2 : 0.6;
+  const alturaMuro = pro ? 1.25 : 0.75;
   const pisos = plano.pisos.map((p) => p.id);
-  const fondo = useMemo(() => color("--surface"), []);
+  const luces = useMemo(
+    () => ({
+      ambiente: numero("--gemelo-luz-ambiente", 1.4),
+      cielo: numero("--gemelo-luz-cielo", 0.45),
+      sol: numero("--gemelo-luz-sol", 1),
+    }),
+    [],
+  );
+  const W = P.rect.w;
+  const H = P.rect.h;
+  const alcance = Math.max(W, H) * 0.72;
 
   return (
     <>
-      <color attach="background" args={[fondo]} />
-      <ambientLight intensity={1.55} />
-      <hemisphereLight args={[color("--bg"), color("--gemelo-base"), 0.5]} />
+      <ambientLight intensity={luces.ambiente} />
+      <hemisphereLight args={[color("--gemelo-cielo"), color("--gemelo-base"), luces.cielo]} />
+      {/* Sol (o luna) desde arriba a la izquierda de la pantalla: las sombras caen hacia atrás y a la derecha. */}
       <directionalLight
         castShadow
-        position={[L.ancho * 0.35, 26, L.alto * 0.6]}
-        intensity={1.15}
+        color={color("--gemelo-sol")}
+        position={[-W * 0.42, 30, H * 0.5]}
+        intensity={luces.sol}
         shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-L.ancho}
-        shadow-camera-right={L.ancho}
-        shadow-camera-top={L.alto}
-        shadow-camera-bottom={-L.alto}
-        shadow-radius={8}
-        shadow-bias={-0.0004}
+        shadow-camera-left={-alcance}
+        shadow-camera-right={alcance}
+        shadow-camera-top={alcance}
+        shadow-camera-bottom={-alcance}
+        shadow-camera-near={1}
+        shadow-camera-far={120}
+        shadow-radius={6}
+        shadow-bias={-0.0005}
+        shadow-normalBias={0.02}
       />
       <Camara L={L} pro={pro} foco={foco} plano={plano} reducido={reducido} piso={piso} pisos={pisos} registroRef={registroRef} />
       <Proyector registroRef={registroRef} />
-      <Base L={L} />
+      <Terreno plano={plano} L={L} P={P} />
       {(plano.exterior ?? []).map((e) => (
         <Exterior key={e.id} e={e} L={L} registroRef={registroRef} />
       ))}
+      <Vegetacion plano={plano} L={L} P={P} />
       {pisos.map((pid, i) => (
         <PisoGrupo key={pid} indice={i} visible={!pro || piso == null || piso === pid} activo={piso == null || piso === pid} pro={pro} reducido={reducido}>
+          {i > 0 && <Losa zonas={plano.zonas.filter((z) => z.piso === pid)} L={L} />}
           <Zonas plano={plano} piso={pid} L={L} sev={sev} />
           <Muros plano={plano} piso={pid} L={L} alto={alturaMuro} />
+          <Muebles plano={plano} piso={pid} L={L} />
           <Etiquetas plano={plano} piso={pid} L={L} alto={alturaMuro} registroRef={registroRef} />
           <Marcadores personas={personas} plano={plano} L={L} pro={pro} piso={pid} seleccion={seleccion} reducido={reducido} registroRef={registroRef} />
         </PisoGrupo>
@@ -265,68 +312,295 @@ function PisoGrupo({
   return <group ref={ref}>{children}</group>;
 }
 
-function Base({ L }: { L: Limites }) {
+/** Geometría de caja con las UV de la cara superior estiradas para que la textura se repita cada `tile` metros. */
+function cajaConUV(w: number, h: number, d: number, tile: number): BufferGeometry {
+  const g = new BoxGeometry(w, h, d);
+  const uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (w / tile), uv.getY(i) * (d / tile));
+  return g;
+}
+
+/** El terreno: un bloque de tierra con pasto encima (la maqueta "sobre la mesa"), la vereda que rodea la casa y el sendero de entrada. */
+function Terreno({ plano, L, P }: { plano: Plano; L: Limites; P: Parcela }) {
+  const R = P.rect;
+  const E = P.edificio;
+  const [cx, cz] = centro(R, L);
+  const [ex, ez] = centro(E, L);
+  const geo = useMemo(() => cajaConUV(R.w, 0.6, R.h, 5), [R.w, R.h]);
+  const vereda = useMemo(() => cajaConUV(E.w + 1.8, 0.06, E.h + 1.8, 2), [E.w, E.h]);
+  const s = useMemo(() => sendero(plano, P), [plano, P]);
+  const geoS = useMemo(() => (s ? cajaConUV(s.rect.w, 0.05, s.rect.h, 2) : null), [s]);
+  const pasto = useMemo(() => color("--gemelo-pasto"), []);
+  const tierra = useMemo(() => color("--gemelo-tierra"), []);
+  const piedra = useMemo(() => color("--gemelo-sendero"), []);
+  const [sx, sz] = s ? centro(s.rect, L) : [0, 0];
   return (
-    <mesh receiveShadow position={[0, -0.06, 0]}>
-      <boxGeometry args={[L.ancho + 8, 0.1, L.alto + 8]} />
-      <meshStandardMaterial color={color("--gemelo-base")} roughness={1} metalness={0} />
-    </mesh>
+    <group>
+      <mesh geometry={geo} position={[cx, -0.3, cz]} receiveShadow>
+        {/* caras: +x, −x, +y (pasto), −y, +z, −z */}
+        <meshStandardMaterial attach="material-0" color={tierra} roughness={1} />
+        <meshStandardMaterial attach="material-1" color={tierra} roughness={1} />
+        <meshStandardMaterial attach="material-2" color={pasto} map={textura("pasto")} roughness={1} />
+        <meshStandardMaterial attach="material-3" color={tierra} roughness={1} />
+        <meshStandardMaterial attach="material-4" color={tierra} roughness={1} />
+        <meshStandardMaterial attach="material-5" color={tierra} roughness={1} />
+      </mesh>
+      <mesh geometry={vereda} position={[ex, 0.02, ez]} receiveShadow>
+        <meshStandardMaterial color={piedra} map={textura("piedra")} roughness={0.95} />
+      </mesh>
+      {geoS && (
+        <mesh geometry={geoS} position={[sx, 0.015, sz]} receiveShadow>
+          <meshStandardMaterial color={piedra} map={textura("piedra")} roughness={0.95} />
+        </mesh>
+      )}
+    </group>
   );
 }
 
+/** Losa bajo cada zona de un piso superior (3D): el canto de hormigón que separa los niveles. Solo bajo las zonas, para
+ *  que lo que no tiene piso encima (terrazas, patios de luz) deje ver el nivel de abajo. */
+function Losa({ zonas, L }: { zonas: Zona[]; L: Limites }) {
+  const c = useMemo(() => color("--gemelo-losa"), []);
+  return (
+    <group>
+      {zonas.map((z) => {
+        const [x, zz] = centro(z, L);
+        return (
+          <mesh key={z.id} position={[x, -0.12, zz]} receiveShadow castShadow>
+            <boxGeometry args={[z.w + 0.02, 0.24, z.h + 0.02]} />
+            <meshStandardMaterial color={c} roughness={1} />
+          </mesh>
+        );
+      })}
+    </group>
+  );
+}
+
+/** Patio exterior: césped más cuidado con borde de piedra y bancas; el ancla del nombre va al centro. */
 function Exterior({ e, L, registroRef }: { e: { id: string; nombre: string; x: number; y: number; w: number; h: number }; L: Limites; registroRef: RefObject<Registro> }) {
   const [cx, cz] = centro(e, L);
   const registrar = useRegistrar(registroRef, `e:${e.id}`);
-  const arboles = useMemo(() => {
-    const out: [number, number, number][] = [];
-    const n = Math.max(2, Math.round(e.w / 4));
-    for (let i = 0; i < n; i++) out.push([cx - e.w / 2 + ((i + 0.5) * e.w) / n, 0, cz + (i % 2 ? -1 : 1) * (e.h / 2 - 1.2)]);
-    return out;
-  }, [cx, cz, e.w, e.h]);
+  const geo = useMemo(() => cajaConUV(e.w - 0.5, 0.04, e.h - 0.5, 4), [e.w, e.h]);
+  const borde = useMemo(() => color("--gemelo-sendero"), []);
+  const t = 0.25;
   return (
     <group>
-      <mesh receiveShadow position={[cx, 0.01, cz]}>
-        <boxGeometry args={[e.w, 0.06, e.h]} />
-        <meshStandardMaterial color={color("--zona-patio")} roughness={1} />
+      <mesh geometry={geo} position={[cx, 0.02, cz]} receiveShadow>
+        <meshStandardMaterial color={color("--zona-patio")} map={textura("pasto")} roughness={1} />
       </mesh>
-      {arboles.map((p, i) => (
-        <group key={i} position={p}>
-          <mesh castShadow position={[0, 0.35, 0]}>
-            <cylinderGeometry args={[0.07, 0.09, 0.7, 10]} />
-            <meshStandardMaterial color={color("--gemelo-base")} roughness={1} />
-          </mesh>
-          <mesh castShadow position={[0, 1.0, 0]}>
-            <sphereGeometry args={[0.55, 20, 16]} />
-            <meshStandardMaterial color={color("--gemelo-arbol")} roughness={1} />
-          </mesh>
-        </group>
+      {(
+        [
+          [cx, cz - e.h / 2 + t / 2, e.w, t],
+          [cx, cz + e.h / 2 - t / 2, e.w, t],
+          [cx - e.w / 2 + t / 2, cz, t, e.h],
+          [cx + e.w / 2 - t / 2, cz, t, e.h],
+        ] as const
+      ).map(([x, z, w, h], i) => (
+        <mesh key={i} position={[x, 0.05, z]} receiveShadow castShadow>
+          <boxGeometry args={[w, 0.1, h]} />
+          <meshStandardMaterial color={borde} roughness={0.9} />
+        </mesh>
       ))}
       <group ref={registrar} position={[cx, 0.1, cz]} />
     </group>
   );
 }
 
-const Zonas = memo(function Zonas({ plano, piso, L, sev }: { plano: Plano; piso: string; L: Limites; sev: Map<string, Severidad> }) {
-  const zonas = plano.zonas.filter((z) => z.piso === piso);
+type Instancia = { x: number; y: number; z: number; sx: number; sy: number; sz: number; giro?: number };
+
+/** Muchas copias de una geometría en un solo dibujo (árboles, muebles). Las matrices se escriben una vez. */
+function Instanciado({
+  items,
+  geometria,
+  color: c,
+  colores,
+  sombra = true,
+  rugosidad = 1,
+  plano = false,
+}: {
+  items: Instancia[];
+  geometria: BufferGeometry;
+  color?: Color;
+  colores?: Color[];
+  sombra?: boolean;
+  rugosidad?: number;
+  plano?: boolean;
+}) {
+  const ref = useRef<InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const m = ref.current;
+    if (!m) return;
+    const o = new Object3D();
+    items.forEach((it, i) => {
+      o.position.set(it.x, it.y, it.z);
+      o.scale.set(it.sx, it.sy, it.sz);
+      o.rotation.set(0, it.giro ?? 0, 0);
+      o.updateMatrix();
+      m.setMatrixAt(i, o.matrix);
+      if (colores) m.setColorAt(i, colores[i % colores.length]);
+    });
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    m.computeBoundingSphere();
+  }, [items, colores]);
+  if (!items.length) return null;
+  return (
+    <instancedMesh ref={ref} args={[geometria, undefined, items.length]} castShadow={sombra} receiveShadow>
+      <meshStandardMaterial color={colores ? "#ffffff" : c} roughness={rugosidad} flatShading={plano} />
+    </instancedMesh>
+  );
+}
+
+/** Follaje: una esfera abollada (ruido determinista) para que las copas no parezcan bolas perfectas. */
+function copaGeometria(semilla: number) {
+  const g = new IcosahedronGeometry(1, 3);
+  const r = azar(semilla);
+  const p = g.attributes.position;
+  const ruido = new Map<string, number>();
+  for (let i = 0; i < p.count; i++) {
+    const k = `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`;
+    let f = ruido.get(k);
+    if (f == null) {
+      f = 0.88 + r() * 0.24;
+      ruido.set(k, f);
+    }
+    p.setXYZ(i, p.getX(i) * f, p.getY(i) * f * 0.92, p.getZ(i) * f);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+const GEO = {
+  caja: new BoxGeometry(1, 1, 1),
+  cilindro: new CylinderGeometry(0.5, 0.5, 1, 18),
+  tronco: new CylinderGeometry(0.07, 0.11, 1, 8),
+  esfera: new SphereGeometry(0.5, 16, 12),
+  cono: new ConeGeometry(1, 1, 10),
+};
+
+/** Árboles, coníferas, arbustos y flores, cada familia en un solo dibujo instanciado. */
+function Vegetacion({ plano, L, P }: { plano: Plano; L: Limites; P: Parcela }) {
+  const v = useMemo(() => vegetacion(plano, L, P), [plano, L, P]);
+  const copa = useMemo(() => copaGeometria(7), []);
+  const copas = useMemo(() => [color("--gemelo-copa-1"), color("--gemelo-copa-2"), color("--gemelo-copa-3")], []);
+  const flores = useMemo(() => [color("--gemelo-flor-1"), color("--gemelo-flor-2")], []);
+  const capas = useMemo(() => {
+    const troncos: Instancia[] = [];
+    const follaje: Instancia[] = [];
+    const tonos: Color[] = [];
+    const conos: Instancia[] = [];
+    for (const a of v.arboles) {
+      const k = a.escala;
+      troncos.push({ x: a.x, y: 0.7 * k, z: a.z, sx: k * 1.4, sy: 1.4 * k, sz: k * 1.4 });
+      // Tres masas de follaje: una central alta y dos laterales más bajas.
+      const r = azar(Math.round((a.x + 100) * 977 + (a.z + 100) * 131));
+      const masas: [number, number, number, number][] = [
+        [0, 2.05, 0, 1.0],
+        [0.55, 1.65, 0.25, 0.72],
+        [-0.45, 1.75, -0.35, 0.68],
+      ];
+      for (const [dx, dy, dz, rr] of masas) {
+        const c = Math.cos(a.giro);
+        const s = Math.sin(a.giro);
+        const t = rr * k * (0.92 + r() * 0.16);
+        follaje.push({ x: a.x + (dx * c - dz * s) * k, y: dy * k, z: a.z + (dx * s + dz * c) * k, sx: t, sy: t, sz: t, giro: a.giro });
+        tonos.push(copas[(a.tono + (dx > 0 ? 1 : 0)) % 3]);
+      }
+    }
+    for (const c of v.coniferas) {
+      const k = c.escala;
+      troncos.push({ x: c.x, y: 0.35 * k, z: c.z, sx: k * 1.6, sy: 0.7 * k, sz: k * 1.6 });
+      conos.push({ x: c.x, y: 1.25 * k, z: c.z, sx: 0.95 * k, sy: 1.5 * k, sz: 0.95 * k, giro: c.giro });
+      conos.push({ x: c.x, y: 2.15 * k, z: c.z, sx: 0.7 * k, sy: 1.3 * k, sz: 0.7 * k, giro: c.giro });
+    }
+    const arbustos: Instancia[] = v.arbustos.map((b) => ({ x: b.x, y: 0.28 * b.escala, z: b.z, sx: 0.62 * b.escala, sy: 0.48 * b.escala, sz: 0.62 * b.escala, giro: b.giro }));
+    const tonosArbustos = v.arbustos.map((b) => copas[b.tono]);
+    const flor: Instancia[] = v.flores.map((f: Planta) => ({ x: f.x, y: 0.12, z: f.z, sx: 0.16 * f.escala, sy: 0.14 * f.escala, sz: 0.16 * f.escala }));
+    const tonosFlor = v.flores.map((f) => flores[f.tono]);
+    return { troncos, follaje, tonos, conos, arbustos, tonosArbustos, flor, tonosFlor };
+  }, [v, copas, flores]);
   return (
     <group>
-      {zonas.map((z) => {
-        const [x, zz] = centro(z, L);
-        const s = sev.get(z.id);
-        const c = s === "critica" ? "--crit-bg" : s === "atencion" ? "--warn-bg" : ZONA_TOKEN[z.tipo];
+      <Instanciado items={capas.troncos} geometria={GEO.tronco} color={color("--gemelo-tronco")} />
+      <Instanciado items={capas.follaje} geometria={copa} colores={capas.tonos} />
+      <Instanciado items={capas.conos} geometria={GEO.cono} color={color("--gemelo-conifera")} plano />
+      <Instanciado items={capas.arbustos} geometria={copa} colores={capas.tonosArbustos} />
+      <Instanciado items={capas.flor} geometria={GEO.esfera} colores={capas.tonosFlor} sombra={false} />
+    </group>
+  );
+}
+
+const MATERIAL_TOKEN: Record<MaterialMueble, string> = {
+  madera: "--gemelo-madera",
+  tela: "--gemelo-tela",
+  blanco: "--gemelo-blanco",
+  sofa: "--gemelo-sofa",
+  metal: "--gemelo-metal",
+  maceta: "--gemelo-maceta",
+  planta: "--gemelo-copa-2",
+};
+
+/** Muebles del piso: agrupados por forma y material, un dibujo por grupo. */
+const Muebles = memo(function Muebles({ plano, piso, L }: { plano: Plano; piso: string; L: Limites }) {
+  const grupos = useMemo(() => {
+    const lista: Mueble[] = [...muebles(plano.zonas.filter((z) => z.piso === piso), plano.zonas, L), ...(piso === plano.pisos[0]?.id ? bancasPatio(plano, L) : [])];
+    const m = new Map<string, Mueble[]>();
+    for (const x of lista) m.set(`${x.forma}:${x.mat}`, [...(m.get(`${x.forma}:${x.mat}`) ?? []), x]);
+    return [...m.entries()];
+  }, [plano, piso, L]);
+  return (
+    <group>
+      {grupos.map(([clave, items]) => {
+        const [forma, mat] = clave.split(":") as [Mueble["forma"], MaterialMueble];
         return (
-          <group key={z.id}>
-            <mesh receiveShadow position={[x, 0.04, zz]}>
-              <boxGeometry args={[z.w - 0.02, 0.08, z.h - 0.02]} />
-              <meshStandardMaterial color={color(c)} roughness={1} metalness={0} />
-            </mesh>
-            {s && <BordeAlerta x={x} z={zz} w={z.w} h={z.h} sev={s} />}
-          </group>
+          <Instanciado
+            key={clave}
+            items={items}
+            geometria={forma === "caja" ? GEO.caja : forma === "cilindro" ? GEO.cilindro : GEO.esfera}
+            color={color(MATERIAL_TOKEN[mat])}
+            rugosidad={mat === "metal" ? 0.5 : 0.95}
+          />
         );
       })}
     </group>
   );
 });
+
+const TEXTURA_ZONA: Record<Zona["tipo"], TipoTextura> = {
+  habitacion: "madera",
+  comedor: "madera",
+  estar: "madera",
+  enfermeria: "baldosa",
+  banos: "baldosa",
+  pasillo: "liso",
+  hall: "piedra",
+  patio: "pasto",
+};
+
+const Zonas = memo(function Zonas({ plano, piso, L, sev }: { plano: Plano; piso: string; L: Limites; sev: Map<string, Severidad> }) {
+  const zonas = plano.zonas.filter((z) => z.piso === piso);
+  return (
+    <group>
+      {zonas.map((z) => (
+        <PisoZona key={z.id} z={z} L={L} s={sev.get(z.id)} />
+      ))}
+    </group>
+  );
+});
+
+function PisoZona({ z, L, s }: { z: Zona; L: Limites; s?: Severidad }) {
+  const [x, zz] = centro(z, L);
+  const geo = useMemo(() => cajaConUV(z.w - 0.02, 0.08, z.h - 0.02, 2), [z.w, z.h]);
+  const c = s === "critica" ? "--gemelo-crit-piso" : s === "atencion" ? "--gemelo-warn-piso" : ZONA_TOKEN[z.tipo];
+  return (
+    <group>
+      <mesh geometry={geo} receiveShadow position={[x, 0.04, zz]}>
+        <meshStandardMaterial color={color(c)} map={textura(TEXTURA_ZONA[z.tipo])} roughness={0.9} metalness={0} />
+      </mesh>
+      {s && <BordeAlerta x={x} z={zz} w={z.w} h={z.h} sev={s} />}
+    </group>
+  );
+}
 
 /** Contorno de la zona en alerta (sobre el piso, color de estado). */
 function BordeAlerta({ x, z, w, h, sev }: { x: number; z: number; w: number; h: number; sev: Severidad }) {
@@ -352,16 +626,44 @@ function BordeAlerta({ x, z, w, h, sev }: { x: number; z: number; w: number; h: 
 
 const Muros = memo(function Muros({ plano, piso, L, alto }: { plano: Plano; piso: string; L: Limites; alto: number }) {
   const lista = useMemo(() => muros(plano.zonas.filter((z) => z.piso === piso), L), [plano, piso, L]);
+  const opacidad = useMemo(() => numero("--gemelo-muro-opacidad", 0.4), []);
+  const vidrio = opacidad < 1;
   return (
-    <Instances limit={Math.max(1, lista.length)} range={lista.length} castShadow receiveShadow>
+    <>
+      <FiloMuros lista={lista} alto={alto} />
+      <Instances limit={Math.max(1, lista.length)} range={lista.length} castShadow receiveShadow>
       <boxGeometry args={[1, 1, 1]} />
-      <meshStandardMaterial color={color("--gemelo-muro")} roughness={0.95} metalness={0} />
+      {/* De noche, muros de vidrio (translúcidos, sin escribir profundidad: los residentes se ven a través). De día, muros
+          blancos cortados a media altura, como una maqueta de arquitectura. */}
+      <meshStandardMaterial
+        color={color("--gemelo-muro")}
+        roughness={vidrio ? 0.2 : 0.85}
+        metalness={vidrio ? 0.05 : 0}
+        transparent={vidrio}
+        opacity={opacidad}
+        depthWrite={!vidrio}
+      />
       {lista.map((m, i) => (
         <Instance key={i} position={[m.x, alto / 2 + 0.08, m.z]} rotation={[0, m.rot, 0]} scale={[m.largo, alto, GROSOR_MURO]} />
       ))}
-    </Instances>
+      </Instances>
+    </>
   );
 });
+
+/** Filo de luz sobre cada muro: la línea brillante que dibuja el plano sobre el bosque oscuro. Una sola malla instanciada. */
+function FiloMuros({ lista, alto }: { lista: ReturnType<typeof muros>; alto: number }) {
+  const c = useMemo(() => color("--gemelo-filo"), []);
+  return (
+    <Instances limit={Math.max(1, lista.length)} range={lista.length}>
+      <boxGeometry args={[1, 1, 1]} />
+      <meshBasicMaterial color={c} toneMapped={false} />
+      {lista.map((m, i) => (
+        <Instance key={i} position={[m.x, alto + 0.09, m.z]} rotation={[0, m.rot, 0]} scale={[m.largo + GROSOR_MURO * 0.02, 0.03, GROSOR_MURO * 1.04]} />
+      ))}
+    </Instances>
+  );
+}
 
 /** Anclas de los nombres de zona (borde sur de cada zona, sobre el muro). */
 function Etiquetas({ plano, piso, L, alto, registroRef }: { plano: Plano; piso: string; L: Limites; alto: number; registroRef: RefObject<Registro> }) {
@@ -409,8 +711,8 @@ function Marcadores({
     (Object.keys(ESTADO_TOKEN) as Estado[]).forEach((e) => (m[e] = color(ESTADO_TOKEN[e])));
     return m as Record<Estado, Color>;
   }, []);
-  const blanco = useMemo(() => color("--bg"), []);
-  const gris = useMemo(() => color("--nodata-bg"), []);
+  const blanco = useMemo(() => color("--gemelo-capsula"), []);
+  const gris = useMemo(() => color("--gemelo-capsula-off"), []);
   const n = Math.max(1, aqui.length);
   return (
     <group>
@@ -613,7 +915,8 @@ function Camara({
       c.mouseButtons.left = A.ROTATE;
       c.mouseButtons.right = A.TRUCK;
       c.mouseButtons.wheel = A.DOLLY;
-      c.setLookAt(bx + E.ancho * 0.55, E.ancho * 0.75, bz + E.alto * 1.6, bx, 0, bz, false);
+      const k = 1.3; // un poco más lejos: se ve el edificio completo sobre su terreno
+      c.setLookAt(bx + E.ancho * 0.55 * k, E.ancho * 0.75 * k, bz + E.alto * 1.6 * k, bx, 0, bz, false);
     }
   }, [pro, zoomBase, L, E, bx, bz, reducido]);
 

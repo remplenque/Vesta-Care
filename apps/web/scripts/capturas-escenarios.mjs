@@ -57,6 +57,8 @@ async function foto(eid, pantalla, como, ruta, tam, antes) {
   const ancho = tam.viewport.width;
   const ctx = await nav.newContext({ ...tam, deviceScaleFactor: 1, locale: "es-CL", timezoneId: "America/Santiago", reducedMotion: "reduce" });
   const page = await ctx.newPage();
+  // Tema oscuro fijo: sin preferencia guardada, Playwright (esquema claro por defecto) abriría el claro.
+  await page.addInitScript((t) => localStorage.setItem("vesta-tema", t), process.env.TEMA ?? "oscuro");
   page.on("pageerror", (e) => (errores++, console.error(`${eid}/${pantalla}: ${e.message}`)));
   await page.goto(`${WEB}/entrar?como=${encodeURIComponent(como)}${ruta ? `&ir=${encodeURIComponent(ruta)}` : ""}`);
   await page.waitForURL((u) => !u.pathname.startsWith("/entrar"), { timeout: 60_000 });
@@ -83,7 +85,8 @@ const ESCENARIOS = {
   // La caída de Sergio recién llegó: primera en la cola del turno y «Necesita ayuda» en el teléfono de Claudia.
   async S02() {
     await iniciar("S02");
-    await hasta(async () => (await get(`orgs/${AROMOS}/alertas`, "paula@losaromos.demo")).some((a) => a.regla === "R02_CAIDA"));
+    // La de Sergio: la semilla ya trae una caída resuelta (Teresa) que no cuenta.
+    await hasta(async () => (await get(`orgs/${AROMOS}/alertas`, "paula@losaromos.demo")).some((a) => a.regla === "R02_CAIDA" && a.persona_nombre === "Sergio Lillo"));
     await velocidad(1);
     await foto("S02", "turno", "paula@losaromos.demo", `/eleam/${AROMOS}/turno`, ESCRITORIO);
     await foto("S02", "turno", "paula@losaromos.demo", `/eleam/${AROMOS}/turno`, TELEFONO);
@@ -104,7 +107,7 @@ const ESCENARIOS = {
       await page.getByText("Ubicación no autorizada por la persona.").waitFor();
       await page.waitForTimeout(600);
     });
-    await foto("S06", "consentimientos", "paula@losaromos.demo", `/eleam/${AROMOS}/consentimientos`, ESCRITORIO);
+    await foto("S06", "consentimientos", "paula@losaromos.demo", `/eleam/${AROMOS}/registro?ver=consentimientos`, ESCRITORIO);
   },
   // El teléfono de Rosa sube los datos en lote: «Sincronizado hace …» y el aviso de sueño corto.
   async S07() {

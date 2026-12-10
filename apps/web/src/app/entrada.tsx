@@ -11,6 +11,7 @@ import { ROL_TEXTO, TURNO_TEXTO } from "@/lib/formato";
 import { useSesion } from "@/lib/sesion";
 import type { UsuarioDemo } from "@/lib/tipos";
 import { Logotipo } from "@/components/marca/marca";
+import { TemaBoton } from "@/components/shell/tema-boton";
 
 type Modo = "ELEAM" | "FAMILIA";
 
@@ -45,6 +46,7 @@ export function Entrada() {
         <header className="flex items-center justify-between">
           <Logotipo />
           <nav className="flex items-center gap-1 text-small" aria-label="Enlaces de la demo">
+            <TemaBoton />
             <Link href="/explica/como-funciona" className="hidden h-10 items-center gap-2 rounded-md px-3 text-muted hover:bg-surface-2 hover:text-text sm:inline-flex">
               <BookOpen aria-hidden className="size-4 stroke-[1.75]" /> Cómo funciona
             </Link>
@@ -59,7 +61,7 @@ export function Entrada() {
           </nav>
         </header>
 
-        <section className="grid items-end gap-10 lg:grid-cols-[1.1fr_1fr]">
+        <section className="grid grid-cols-1 items-end gap-10 lg:grid-cols-[1.1fr_1fr]">
           <div className="animate-entra">
             <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-border bg-bg px-3 py-1 text-small text-muted">
               <span aria-hidden className="size-2 animate-respira rounded-full bg-ok-dot" /> Demo con datos simulados
@@ -74,7 +76,7 @@ export function Entrada() {
               turno de una residencia y para la familia que cuida desde lejos.
             </p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Entrar como">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Entrar como">
             {(
               [
                 { m: "ELEAM", t: "Soy una residencia", d: "Gemelo del edificio, cola de alertas y bitácora del turno.", I: Building2 },
@@ -87,11 +89,11 @@ export function Entrada() {
                 aria-checked={modo === m}
                 onClick={() => setModo(m)}
                 className={cn(
-                  "group flex min-h-44 flex-col items-start gap-3 rounded-xl border bg-bg p-5 text-left shadow-1 transition-[border-color,box-shadow] duration-[var(--dur)] ease-vesta focus-visible:shadow-focus focus-visible:outline-none",
-                  modo === m ? "border-2 border-accent-600 shadow-2" : "border-border hover:border-border-strong",
+                  "vidrio elevable group flex min-h-44 flex-col items-start gap-3 rounded-xl border bg-bg p-5 text-left shadow-1 focus-visible:shadow-focus focus-visible:outline-none",
+                  modo === m ? "border-2 border-accent-500 shadow-acento" : "border-border hover:border-border-strong",
                 )}
               >
-                <span className={cn("grid size-11 place-items-center rounded-lg", modo === m ? "bg-accent-600 text-white" : "bg-accent-50 text-accent-600")}>
+                <span className={cn("grid size-11 place-items-center rounded-lg", modo === m ? "bg-accent-500 text-on-accent" : "bg-accent-50 text-accent-600")}>
                   <I aria-hidden className="size-6 stroke-[1.75]" />
                 </span>
                 <span className="font-display text-h3 font-semibold text-text">{t}</span>
@@ -102,25 +104,25 @@ export function Entrada() {
         </section>
 
         <section aria-labelledby="usuarios-demo">
-          <div className="mb-4 flex items-baseline justify-between gap-4">
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <h2 id="usuarios-demo" className="text-h2 font-semibold">
               Entra con un clic
             </h2>
             <p className="text-small text-muted">Contraseña de todos: vesta1234</p>
           </div>
           {isError && (
-            <p className="rounded-lg border border-border bg-bg p-4 text-small text-muted">
+            <p className="vidrio rounded-lg border border-border bg-bg p-4 text-small text-muted">
               No pudimos hablar con la API. ¿Está corriendo <code className="font-mono">make api</code> en el puerto 8000?
             </p>
           )}
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {(usuarios ? lista : Array.from({ length: 6 }, () => null)).map((u, i) => (
               <li key={u?.id ?? i} className="animate-entra" style={{ animationDelay: `${i * 30}ms` }}>
                 {u ? (
                   <button
                     onClick={() => ingresar(u)}
                     disabled={!!entrando}
-                    className="group flex w-full items-center gap-3 rounded-lg border border-border bg-bg p-4 text-left shadow-1 transition-[border-color,box-shadow] duration-[var(--dur)] hover:border-accent-300 hover:shadow-2 focus-visible:shadow-focus focus-visible:outline-none disabled:opacity-60"
+                    className="vidrio elevable group flex w-full items-center gap-3 rounded-lg border border-border bg-bg p-4 text-left shadow-1 hover:border-accent-300 focus-visible:shadow-focus focus-visible:outline-none disabled:opacity-60"
                   >
                     <span className="grid size-11 shrink-0 place-items-center rounded-full bg-accent-100 text-small font-semibold text-accent-700">
                       {u.nombre
@@ -146,7 +148,7 @@ export function Entrada() {
                     )}
                   </button>
                 ) : (
-                  <div className="h-[78px] rounded-lg border border-border bg-bg" aria-hidden />
+                  <div className="vidrio h-[78px] rounded-lg border border-border bg-bg" aria-hidden />
                 )}
               </li>
             ))}

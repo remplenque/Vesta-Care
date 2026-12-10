@@ -16,7 +16,7 @@ export function ResidentStrip({
 }) {
   return (
     <nav aria-label="Residentes" className="min-w-0">
-      <ul className="flex gap-1 overflow-x-auto pb-1">
+      <ul className="relative flex gap-1 overflow-x-auto pb-1">
         {personas.map((p) => (
           <li key={p.id}>
             <button

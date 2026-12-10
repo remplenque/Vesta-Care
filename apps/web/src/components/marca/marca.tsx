@@ -1,70 +1,74 @@
 import { cn } from "@/lib/cn";
 
 /**
- * Isotipo Vesta (opción B "Hogar encendido", ver docs/DISENO_PLAN.md): techo y muros en un trazo
- * redondeado continuo que se cierra en una llama suave al centro. Color accent-600.
+ * Símbolo Vesta: "la casa que conversa", de la dirección de marca del equipo (design/Dirección recomendada,
+ * rama main). Una casa con forma de globo de diálogo y una cara tranquila: el hogar que avisa. Aquí va en lima
+ * "brote" con trazo de tinta bosque; los colores salen de los tokens --marca-* (docs/DISENO_SISTEMA.md §Marca).
  */
-export const ISOTIPO_D =
-  "M9.5 26.5H8.75A1.75 1.75 0 0 1 7 24.75V14.2L16 6.5l9 7.7v10.55a1.75 1.75 0 0 1-1.75 1.75H16c-2.6 0-4.1-1.7-4.1-3.7 0-2.5 2.3-3.6 3-6.1 1.4 1.1 1.7 2.5 1.4 3.7 1.1-.55 1.9-1.45 2.2-2.45 1.7 1.45 2.4 3.1 2.4 4.7 0 2.1-1.5 3.85-4.6 3.85";
+export const CASA_D =
+  "M256 92 L424 218 Q432 224 432 236 L432 368 Q432 396 404 396 L220 396 L150 446 L164 396 L108 396 Q80 396 80 368 L80 236 Q80 224 88 218 Z";
+export const BOCA_D = "M208 328 Q256 384 304 328 Q256 348 208 328 Z";
+export const VISTA_SIMBOLO = "70 80 372 376";
 
-export function Isotipo({ className, titulo }: { className?: string; titulo?: string }) {
+export function Isotipo({ className, titulo, vivo }: { className?: string; titulo?: string; vivo?: boolean }) {
   return (
     <svg
-      viewBox="0 0 32 32"
-      fill="none"
-      className={cn("size-8 text-accent-600", className)}
+      viewBox={VISTA_SIMBOLO}
+      className={cn("size-8 shrink-0", className)}
       role={titulo ? "img" : undefined}
       aria-label={titulo}
       aria-hidden={titulo ? undefined : true}
     >
-      <path d={ISOTIPO_D} stroke="currentColor" strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" />
+      <path d={CASA_D} fill="var(--marca-cuerpo)" stroke="var(--marca-tinta)" strokeWidth={12} strokeLinejoin="round" />
+      {/* Los ojos parpadean cada ~5 s solo donde la marca "espera" (pantalla de carga); nunca en la navegación. */}
+      <g className={cn(vivo && "origin-[256px_290px] animate-[parpadeo_5.2s_var(--ease)_infinite]")} fill="var(--marca-tinta)">
+        <ellipse cx={216} cy={290} rx={13} ry={22} />
+        <ellipse cx={296} cy={290} rx={13} ry={22} />
+      </g>
+      <circle cx={182} cy={334} r={19} fill="var(--marca-mejilla)" />
+      <circle cx={330} cy={334} r={19} fill="var(--marca-mejilla)" />
+      <path d={BOCA_D} fill="var(--marca-boca)" stroke="var(--marca-tinta)" strokeWidth={7} strokeLinejoin="round" />
     </svg>
   );
 }
 
-/** Logotipo: "Vesta" en Plus Jakarta Sans 700 + "Care" en 500 con text-muted. */
-export function Logotipo({ className, tamano = "md" }: { className?: string; tamano?: "sm" | "md" | "lg" }) {
+/** Logotipo: símbolo + "Vesta" en Atkinson Hyperlegible Next 800 + "Care" en lima, tracking −0,03 em (dirección de marca). */
+export function Logotipo({ className, tamano = "md" }: { className?: string; tamano?: "sm" | "md" | "lg" | "xl" }) {
   return (
-    <span translate="no" className={cn("inline-flex items-center gap-2", className)}>
-      <Isotipo className={tamano === "lg" ? "size-11" : tamano === "sm" ? "size-6" : "size-8"} />
+    <span translate="no" className={cn("inline-flex items-center", tamano === "xl" ? "gap-4" : "gap-2", className)}>
+      <Isotipo className={tamano === "xl" ? "size-20" : tamano === "lg" ? "size-11" : tamano === "sm" ? "size-7" : "size-8"} />
       <span
         className={cn(
-          "font-display leading-none tracking-[-0.02em]",
-          tamano === "lg" ? "text-[32px]" : tamano === "sm" ? "text-[17px]" : "text-[21px]",
+          "font-display font-extrabold leading-none tracking-[-0.03em]",
+          tamano === "xl" ? "text-[64px]" : tamano === "lg" ? "text-[34px]" : tamano === "sm" ? "text-[19px]" : "text-[23px]",
         )}
       >
-        <span className="font-bold text-text">Vesta</span> <span className="font-medium text-muted">Care</span>
+        <span className="text-text">Vesta</span> <span className="text-accent-500">Care</span>
       </span>
     </span>
   );
 }
 
-/** Las tres exploraciones del isotipo (docs/DISENO_PLAN.md §Marca). B es la elegida. */
-export const ISOTIPOS = [
-  {
-    id: "A",
-    nombre: "Anillo de pulso",
-    idea: "Un círculo abierto (la esfera del reloj) atravesado por un latido. Claro, pero dice 'monitor cardíaco' antes que 'cuidado'.",
-    d: "M26 16a10 10 0 1 1-4.2-8.15M5.5 16h5l2-4 3.5 8 2.5-5.5 1.5 1.5h6.5",
-  },
-  {
-    id: "B",
-    nombre: "Hogar encendido",
-    idea: "Techo y muros en un solo trazo que se cierra en una llama suave: Vesta, la diosa del hogar. Calidez sin iconografía clínica.",
-    d: ISOTIPO_D,
-  },
-  {
-    id: "C",
-    nombre: "Casa-reloj",
-    idea: "La caja del reloj con un techo a dos aguas y una correa. Literal: funciona como ícono de app pero se confunde con una tienda de relojes.",
-    d: "M12 4.5h8M12 27.5h8M9.5 13.5 16 8l6.5 5.5V23a1.5 1.5 0 0 1-1.5 1.5H11A1.5 1.5 0 0 1 9.5 23zM16 15.5v3l2 1.5",
-  },
-] as const;
-
-export function IsotipoTrazo({ d, className, titulo }: { d: string; className?: string; titulo?: string }) {
+/** Ícono de app: el símbolo sobre un cuadrado redondeado de bosque con un halo lima (favicon, PWA, apple-touch). */
+export function IconoApp({ className, titulo }: { className?: string; titulo?: string }) {
   return (
-    <svg viewBox="0 0 32 32" fill="none" className={cn("size-8 text-accent-600", className)} role="img" aria-label={titulo}>
-      <path d={d} stroke="currentColor" strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" />
+    <svg viewBox="0 0 512 512" className={className} role={titulo ? "img" : undefined} aria-label={titulo} aria-hidden={titulo ? undefined : true}>
+      <defs>
+        <radialGradient id="halo-app" cx="50%" cy="38%" r="62%">
+          <stop offset="0" stopColor="var(--marca-halo)" />
+          <stop offset="1" stopColor="var(--marca-fondo)" />
+        </radialGradient>
+      </defs>
+      <rect width={512} height={512} rx={112} fill="url(#halo-app)" />
+      <rect x={3} y={3} width={506} height={506} rx={109} fill="none" stroke="var(--marca-filo)" strokeWidth={6} />
+      <g transform="translate(51 42) scale(0.8)">
+        <path d={CASA_D} fill="var(--marca-cuerpo)" stroke="var(--marca-tinta)" strokeWidth={12} strokeLinejoin="round" />
+        <ellipse cx={216} cy={290} rx={13} ry={22} fill="var(--marca-tinta)" />
+        <ellipse cx={296} cy={290} rx={13} ry={22} fill="var(--marca-tinta)" />
+        <circle cx={182} cy={334} r={19} fill="var(--marca-mejilla)" />
+        <circle cx={330} cy={334} r={19} fill="var(--marca-mejilla)" />
+        <path d={BOCA_D} fill="var(--marca-boca)" stroke="var(--marca-tinta)" strokeWidth={7} strokeLinejoin="round" />
+      </g>
     </svg>
   );
 }

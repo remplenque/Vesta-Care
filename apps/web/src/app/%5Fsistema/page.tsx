@@ -3,7 +3,8 @@ import { Bell, HeartPulse, Footprints, Droplet, Plus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Alerta, Estado, Persona, PlanCfg, Tendencia } from "@/lib/tipos";
-import { ISOTIPOS, IsotipoTrazo, Logotipo } from "@/components/marca/marca";
+import { IconoApp, Isotipo, Logotipo } from "@/components/marca/marca";
+import { TemaBoton } from "@/components/shell/tema-boton";
 import { Button } from "@/components/ui/button";
 import { Campo, Input, Select, Textarea } from "@/components/ui/campo";
 import { Chip, Kbd } from "@/components/ui/card";
@@ -129,21 +130,23 @@ const PLAN2: PlanCfg = { nombre: "ELEAM Pro", modo: "ELEAM", precio_clp: 89990, 
 
 /* ----------------------------------------------------------------------------- tokens */
 const COLORES: [string, string[]][] = [
-  ["Superficies", ["bg", "surface", "surface-2", "border", "border-strong"]],
+  ["Fondo y aurora", ["fondo-0", "fondo-1", "aurora-1", "aurora-2", "aurora-3", "aurora-alerta"]],
+  ["Vidrio", ["bg", "vidrio-flotante", "surface", "surface-2", "campo", "velo", "border", "border-strong"]],
   ["Texto", ["text", "text-muted", "text-subtle"]],
-  ["Acento", ["accent-50", "accent-100", "accent-200", "accent-300", "accent-500", "accent-600", "accent-700"]],
-  ["Estado", ["ok", "ok-bg", "ok-dot", "warn", "warn-bg", "warn-dot", "crit", "crit-bg", "crit-dot", "nodata", "nodata-bg", "info"]],
-  ["Gemelo", ["zona-habitacion", "zona-comun", "zona-enfermeria", "zona-pasillo", "zona-patio", "zona-hall", "gemelo-base", "gemelo-arbol"]],
+  ["Acento lima", ["accent-50", "accent-100", "accent-200", "accent-300", "accent-500", "accent-600", "accent-700", "on-accent"]],
+  ["Estado", ["ok", "ok-bg", "ok-dot", "warn", "warn-bg", "warn-dot", "crit", "crit-bg", "crit-dot", "nodata", "nodata-bg", "info", "info-bg"]],
+  ["Gemelo", ["gemelo-fondo", "gemelo-base", "gemelo-muro", "gemelo-filo", "gemelo-capsula", "zona-habitacion", "zona-comun", "zona-enfermeria", "zona-pasillo", "zona-patio", "zona-hall", "gemelo-arbol", "gemelo-crit-piso", "gemelo-warn-piso"]],
+  ["Marca", ["marca-cuerpo", "marca-tinta", "marca-mejilla", "marca-boca", "marca-fondo", "marca-halo"]],
 ];
 const TIPOS: [string, string, string][] = [
-  ["display", "40/48 · 600 · Jakarta", "Saber que están bien"],
-  ["h1", "28/36 · 700 · Jakarta", "Turno de noche"],
-  ["h2", "22/30 · 600 · Jakarta", "Alertas recientes"],
-  ["h3", "18/26 · 600 · Jakarta", "Consentimiento"],
-  ["body", "16/24 · 400 · Inter", "Sergio presionó el botón de ayuda en la Habitación 4."],
-  ["small", "14/20 · 400 · Inter", "Reconocida por Jessica Morales · hace 1 min"],
-  ["caption", "12/16 · 500 · Inter", "Umbrales de ejemplo: ajústalos con el equipo de salud."],
-  ["metric", "32/36 · 600 · tabular", "1.358"],
+  ["display", "38/44 · 800 · Atkinson Next", "Saber que están bien"],
+  ["h1", "30/36 · 800 · Atkinson Next", "Turno de noche"],
+  ["h2", "22/30 · 700 · Atkinson Next", "Alertas recientes"],
+  ["h3", "18/26 · 700 · Atkinson Next", "Consentimiento"],
+  ["body", "16/24 · 400 · Atkinson Next", "Sergio presionó el botón de ayuda en la Habitación 4."],
+  ["small", "14/20 · 400 · Atkinson Next", "Reconocida por Jessica Morales · hace 1 min"],
+  ["caption", "13/18 · 500 · Atkinson Next", "Umbrales de ejemplo: ajústalos con el equipo de salud."],
+  ["metric", "34/38 · 700 · tabular", "1.358"],
 ];
 
 function Seccion({ id, titulo, children, nota }: { id: string; titulo: string; children: ReactNode; nota?: ReactNode }) {
@@ -198,16 +201,17 @@ export default function Sistema() {
   useEffect(() => fijarReloj(AHORA), []);
 
   return (
-    <div className="min-h-dvh bg-surface">
-      <header className="sticky top-0 z-30 border-b border-border bg-bg/90 backdrop-blur-sm">
+    <div className="min-h-dvh">
+      <header className="vidrio-flotante sin-filo sticky top-0 z-30 border-b border-border">
         <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-4 px-6">
           <Link href="/" aria-label="Vesta Care, inicio" className="inline-flex min-h-11 items-center">
             <Logotipo />
           </Link>
           <span className="rounded-md bg-surface-2 px-2.5 py-1 font-mono text-caption text-muted">/_sistema</span>
+          <TemaBoton className="ml-auto" />
         </div>
       </header>
-      <div className="mx-auto grid max-w-[1200px] gap-10 px-6 lg:grid-cols-[180px_minmax(0,1fr)]">
+      <div className="mx-auto grid grid-cols-1 max-w-[1200px] gap-10 px-6 lg:grid-cols-[180px_minmax(0,1fr)]">
         <nav aria-label="Secciones" className="sticky top-16 hidden self-start py-10 lg:block">
           <ul className="flex flex-col gap-1 text-small">
             {SECCIONES.map(([id, t]) => (
@@ -226,35 +230,26 @@ export default function Sistema() {
             descripcion="Catálogo vivo de Vesta Care: tokens, componentes y todos sus estados. Lo que ves aquí es exactamente lo que usa la app."
           />
 
-          <Seccion id="marca" titulo="Marca" nota="Tres exploraciones del isotipo. B, “Hogar encendido”, es la elegida: Vesta era la diosa del hogar; la llama dice calidez y presencia sin lenguaje clínico.">
-            <div className="grid gap-4 md:grid-cols-3">
-              {ISOTIPOS.map((o) => (
-                <figure key={o.id} className={`flex flex-col gap-4 rounded-xl border bg-bg p-5 ${o.id === "B" ? "border-2 border-accent-600" : "border-border"}`}>
-                  <div className="flex items-center gap-4">
-                    <IsotipoTrazo d={o.d} className="size-16" titulo={o.nombre} />
-                    <IsotipoTrazo d={o.d} className="size-8" />
-                    <IsotipoTrazo d={o.d} className="size-4" />
-                  </div>
-                  <figcaption>
-                    <p className="font-semibold">
-                      {o.id}. {o.nombre} {o.id === "B" && <Chip className="ml-1">Elegida</Chip>}
-                    </p>
-                    <p className="mt-1 text-small text-muted">{o.idea}</p>
-                  </figcaption>
-                </figure>
-              ))}
-            </div>
-            <div className="mt-6 flex flex-wrap items-center gap-8 rounded-xl border border-border bg-bg p-6">
-              <Logotipo tamano="lg" />
-              <Logotipo />
-              <Logotipo tamano="sm" />
-              <span className="grid size-16 place-items-center rounded-2xl bg-accent-600">
-                <IsotipoTrazo d={ISOTIPOS[1].d} className="size-10 text-white" titulo="Ícono de app" />
-              </span>
+          <Seccion id="marca" titulo="Marca" nota="“La casa que conversa”, de la dirección de marca del equipo (rama main): una casa con forma de globo de diálogo y una cara tranquila, el hogar que avisa. Aquí va en lima “brote” sobre bosque, con Atkinson Hyperlegible Next 800 y “Care” en lima.">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_auto]">
+              <div className="vidrio flex flex-wrap items-center gap-8 rounded-xl border border-border bg-bg p-6">
+                <Logotipo tamano="lg" />
+                <Logotipo />
+                <Logotipo tamano="sm" />
+                <div className="flex items-end gap-3" aria-label="Símbolo a 64, 32 y 16 px">
+                  <Isotipo className="size-16" titulo="Símbolo Vesta" />
+                  <Isotipo className="size-8" />
+                  <Isotipo className="size-4" />
+                </div>
+              </div>
+              <figure className="vidrio flex items-center gap-4 rounded-xl border border-border bg-bg p-6">
+                <IconoApp className="size-24 rounded-[22px] shadow-2" titulo="Ícono de app" />
+                <figcaption className="max-w-40 text-small text-muted">Ícono de app: bosque con halo y el símbolo al centro.</figcaption>
+              </figure>
             </div>
           </Seccion>
 
-          <Seccion id="color" titulo="Color" nota="Neutros cálidos, un acento lavanda y estados apagados. El color de estado nunca va solo: siempre lleva ícono y texto.">
+          <Seccion id="color" titulo="Color" nota="Bosque casi negro con una aurora fija, vidrio verde translúcido y detalles en lima brillante. Los estados brillan sobre lo oscuro y nunca van solos: siempre llevan ícono y texto. Los contrastes se prueban en el peor punto de la aurora.">
             <div className="flex flex-col gap-8">
               {COLORES.map(([grupo, nombres]) => (
                 <div key={grupo}>
@@ -269,22 +264,22 @@ export default function Sistema() {
             </div>
           </Seccion>
 
-          <Seccion id="tipografia" titulo="Tipografía" nota="Plus Jakarta Sans para títulos y cifras grandes; Inter para todo lo demás. Cuerpo mínimo 16 px; la app Familia usa 18 px en métricas.">
-            <dl className="flex flex-col divide-y divide-border rounded-xl border border-border bg-bg">
+          <Seccion id="tipografia" titulo="Tipografía" nota="Atkinson Hyperlegible Next en todo (la tipografía de la dirección de marca, diseñada por el Braille Institute para baja visión): letras que no se confunden (I/l/1, 0/O). Cuerpo mínimo 16 px.">
+            <dl className="vidrio flex flex-col divide-y divide-border rounded-xl border border-border bg-bg">
               {TIPOS.map(([k, meta, ej]) => (
-                <div key={k} className="grid gap-2 px-5 py-4 sm:grid-cols-[160px_minmax(0,1fr)] sm:items-baseline">
+                <div key={k} className="grid grid-cols-1 gap-2 px-5 py-4 sm:grid-cols-[160px_minmax(0,1fr)] sm:items-baseline">
                   <dt>
                     <span className="font-mono text-small">text-{k}</span>
                     <span className="block text-caption text-muted">{meta}</span>
                   </dt>
-                  <dd className={`text-${k} ${k === "display" || k.startsWith("h") ? "font-display font-semibold" : ""} ${k === "metric" ? "tnum font-semibold" : ""}`}>{ej}</dd>
+                  <dd className={`text-${k} ${k === "display" || k === "h1" ? "font-display font-extrabold" : k.startsWith("h") ? "font-display font-bold" : ""} ${k === "metric" ? "tnum font-bold" : ""}`}>{ej}</dd>
                 </div>
               ))}
             </dl>
           </Seccion>
 
-          <Seccion id="forma" titulo="Forma y movimiento" nota="Radios 8/12/16/24 px, dos sombras y un solo easing. El pulso de 1,6 s solo existe para lo urgente; con movimiento reducido queda un anillo fijo.">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Seccion id="forma" titulo="Forma y movimiento" nota="Radios 10/14/20/28 px, sombras profundas con un filo de luz, dos curvas: --ease para todo y --ease-resorte para lo que aparece (diálogos, menús, botones al presionar). El pulso de 1,6 s solo existe para lo urgente; con movimiento reducido queda un anillo fijo.">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {["sm", "md", "lg", "xl"].map((r) => (
                 <div key={r} className={`grid h-24 place-items-center border border-border bg-bg font-mono text-caption rounded-${r}`}>
                   rounded-{r}
@@ -318,7 +313,7 @@ export default function Sistema() {
                 <Button>Mediano</Button>
                 <Button size="lg">Grande · Familia</Button>
               </div>
-              <div className="grid max-w-2xl gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 max-w-2xl gap-4 sm:grid-cols-2">
                 <Campo etiqueta="Nombre" ayuda="Como aparece en el turno.">
                   {(p) => <Input {...p} defaultValue="Sergio Lillo" />}
                 </Campo>
@@ -392,7 +387,7 @@ export default function Sistema() {
                   <PersonaAvatar key={t} iniciales="RG" estado="ok" tamano={t} />
                 ))}
               </div>
-              <div className="rounded-xl border border-border bg-bg p-3">
+              <div className="vidrio rounded-xl border border-border bg-bg p-3">
                 <ResidentStrip personas={PERSONAS} seleccionada={sel} onSeleccionar={(p) => setSel(p.id)} />
               </div>
             </div>
@@ -407,14 +402,14 @@ export default function Sistema() {
           </Seccion>
 
           <Seccion id="metricas" titulo="Métricas y gráficos" nota="Una serie por gráfico, línea de 2 px, banda mín–máx al 10 %, rango esperado en gris y puntos fuera de rango en color de estado con anillo. Todo gráfico tiene vista de tabla.">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <MetricTile etiqueta="Pulso" icono={HeartPulse} valor={72} unidad="bpm" ts={hace(2)} serie={serieFc} />
               <MetricTile etiqueta="Oxígeno" icono={Droplet} valor="—" noDisponible="No lo mide este reloj" />
               <MetricTile etiqueta="Pasos hoy" icono={Footprints} valor="2.140" serie={[3200, 2800, 4100, 3900, 1200, 3600, 2140]} aviso={<span>Últimos 7 días</span>} />
               <MetricTile etiqueta="Pulso" icono={HeartPulse} valor={112} unidad="bpm" ts={hace(1)} aviso={<span className="font-medium text-warn">Fuera de rango</span>} grande />
             </div>
-            <div className="mt-6 grid gap-6 lg:grid-cols-2">
-              <div className="rounded-xl border border-border bg-bg p-5">
+            <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <div className="vidrio rounded-xl border border-border bg-bg p-5">
                 <div className="mb-2 flex items-center justify-between">
                   <h3 className="text-h3 font-semibold">Pulso · 24 h</h3>
                   <Button size="sm" variant="ghost" onClick={() => setTabla((t) => !t)} aria-pressed={tabla}>
@@ -424,7 +419,7 @@ export default function Sistema() {
                 <TrendChart datos={TENDENCIA} tabla={tabla} />
                 <LeyendaUmbrales className="mt-2" />
               </div>
-              <div className="rounded-xl border border-border bg-bg p-5">
+              <div className="vidrio rounded-xl border border-border bg-bg p-5">
                 <h3 className="mb-2 text-h3 font-semibold">Pasos · 7 días</h3>
                 <TrendChart datos={PASOS} />
               </div>
@@ -447,7 +442,7 @@ export default function Sistema() {
           </Seccion>
 
           <Seccion id="consentimiento" titulo="Consentimiento" nota="Cada permiso explica qué es y da un ejemplo concreto. Lo no autorizado no se guarda.">
-            <div className="max-w-2xl divide-y divide-border rounded-xl border border-border bg-bg px-5">
+            <div className="vidrio max-w-2xl divide-y divide-border rounded-xl border border-border bg-bg px-5">
               <ConsentToggleRow alcance="vitales" activo onChange={() => {}} />
               <ConsentToggleRow alcance="ubicacion" activo={false} onChange={() => {}} />
               <ConsentToggleRow alcance="compartir_familia" activo onChange={() => {}} disabled />
@@ -456,11 +451,11 @@ export default function Sistema() {
           </Seccion>
 
           <Seccion id="vacios" titulo="Vacíos y planes">
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-              <div className="rounded-xl border border-border bg-bg">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+              <div className="vidrio rounded-xl border border-border bg-bg">
                 <EmptyState titulo="Todo en calma por ahora">12 residentes con señal · 1 sin monitoreo</EmptyState>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <PlanCard plan={PLAN} actual rasgos={["Hasta 40 residentes", "Gemelo 2.5D", "Bitácora CSV"]} destacado="Gratis para siempre." />
                 <PlanCard plan={PLAN2} rasgos={["Hasta 120 residentes", "Gemelo 3D", "Beacons por zona"]} />
               </div>

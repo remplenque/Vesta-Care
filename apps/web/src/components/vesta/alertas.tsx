@@ -54,9 +54,9 @@ export function AlertCard({
       data-alerta={alerta.id}
       aria-label={`${titulo}, ${alerta.persona_nombre}${zona ? `, ${zona}` : ""}`}
       className={cn(
-        "group relative flex animate-entra gap-3 overflow-hidden rounded-lg border bg-bg py-3 pl-5 pr-3 transition-[box-shadow,border-color] duration-[var(--dur)] ease-vesta",
+        "vidrio group relative flex animate-entra gap-3 overflow-hidden rounded-lg border bg-bg py-3 pl-5 pr-3 transition-[box-shadow,border-color] duration-[var(--dur)] ease-vesta",
         seleccionada ? "border-accent-300 shadow-2" : "border-border shadow-1 hover:border-border-strong",
-        alerta.severidad === "critica" && !reconocida && "bg-crit-bg/40",
+        alerta.severidad === "critica" && !reconocida && "border-crit/40 bg-crit-bg shadow-crit",
       )}
     >
       <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", BARRA[alerta.severidad], reconocida && "opacity-40")} />
@@ -142,6 +142,7 @@ export function AlertQueue({
   onSeleccionar,
   puedeGestionar,
   vacia,
+  tituloOculto,
 }: {
   alertas: Record<string, Alerta>;
   zonas?: Zona[];
@@ -149,6 +150,8 @@ export function AlertQueue({
   onSeleccionar?: (a: Alerta) => void;
   puedeGestionar?: boolean;
   vacia?: React.ReactNode;
+  /** El título lo da otro control (p. ej. la pestaña del panel del turno): queda solo para lectores de pantalla. */
+  tituloOculto?: boolean;
 }) {
   const [filtro, setFiltro] = useState<Filtro>("todas");
   const [resolver, setResolver] = useState<Alerta | null>(null);
@@ -181,7 +184,7 @@ export function AlertQueue({
 
   return (
     <section aria-labelledby="cola-titulo" className="flex min-h-0 flex-col">
-      <div className="flex items-center justify-between gap-2 pb-3">
+      <div className={cn("flex items-center justify-between gap-2 pb-3", tituloOculto && "sr-only")}>
         <h2 id="cola-titulo" className="text-h3 font-semibold">
           Alertas
         </h2>

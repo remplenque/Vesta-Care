@@ -40,30 +40,47 @@ No se usaron skills de marca de terceros.
 
 ## 2. Orden de trabajo
 
-Tokens → componentes base → shells (ELEAM con barra lateral, Familia con pestañas) → pantallas ELEAM → pantallas
+Tokens → componentes base → shells (ELEAM con barra superior desde D-041, Familia con pestañas) → pantallas ELEAM → pantallas
 Familia → gemelo 2.5D/3D → panel del simulador → explicadores → QA visual y a11y → skill `vesta-ui`.
 
 ## 3. Marca
 
 **Nombre:** Vesta Care. Vesta es la diosa romana del hogar y su fuego.
 
-Tres exploraciones del isotipo, las tres en un solo trazo redondeado de 2,25 px en `accent-600` (se ven en
-`/_sistema` §Marca y están en `components/marca/marca.tsx`):
+### Rediseño "Vidrio de bosque" (diciembre 2026)
 
-| | Opción | Idea | Por qué sí / por qué no |
-|---|---|---|---|
-| A | **Anillo de pulso** | La esfera del reloj, abierta, atravesada por un latido | Se entiende al tiro, pero dice "monitor cardíaco" antes que "cuidado". Clínico, justo lo que el prompt pide evitar. |
-| **B** | **Hogar encendido** ✅ | Techo y muros en un trazo continuo que se cierra en una llama suave al centro | Une las dos ideas del nombre (hogar y fuego) sin iconografía médica. Funciona a 16 px (favicon) porque la llama es una sola curva cerrada y el techo una silueta conocida. |
-| C | **Casa-reloj** | La caja del reloj con techo a dos aguas y correa | Literal y legible como ícono de app, pero se confunde con una tienda de relojes y amarra la marca a un dispositivo. |
+La primera versión (tema claro, acento lavanda, isotipo "Hogar encendido") se parecía demasiado a las fichas clínicas
+del rubro, como FichaEleam: blanco, tablas, un acento frío. Se rehízo la superficie entera con tres ideas:
 
-**Elegida: B.** Es la única que transmite calidez antes que tecnología, que es el tono de todo el producto
-("el producto médico más calmado que has visto, sin verse clínico").
+1. **Retomar la marca de `main`** (`design/Dirección recomendada`): el símbolo "casa que conversa" (una casa-burbuja
+   con ojos, mejillas y boca), el logotipo en Atkinson Hyperlegible 800 y "Care" en el color de acento (D-037).
+2. **Vidrio líquido sobre bosque nocturno:** fondo verde casi negro, aurora quieta (esmeralda, turquesa, musgo),
+   paneles translúcidos con un filo de luz y un reflejo que sigue al puntero; desenfoque solo en lo que flota (D-036,
+   D-039).
+3. **Oscuro + brillante para los detalles:** el lima `#BDF26B` marca la acción, la selección, el foco y la marca; los
+   estados de salud tienen su propia familia (jade, ámbar, coral, cielo) y nunca se confunden con el acento.
 
-- **Logotipo:** "Vesta" en Plus Jakarta Sans 700 + "Care" en 500 con `--text-muted`, con `translate="no"`.
-- **Favicon:** `favicon.svg` + PNG 32, `apple-touch-icon.png` (180), `icon-512.png`. Generados por `pnpm marca`
-  desde `/marca/icono`.
-- **OG 1200×630:** `public/og.png`, la maqueta del gemelo en la filosofía "Brasa Quieta" (canvas-design): una sola
-  fuente de calor (el punto lavanda), todo lo demás en reposo.
+| | FichaEleam y similares | Vesta |
+|---|---|---|
+| Superficie | Blanca, plana, de formulario | Vidrio translúcido sobre aurora, oscuro |
+| Lo central | La ficha y la tabla | El gemelo del edificio y la cola de alertas |
+| Movimiento | Ninguno | Entradas con resorte, transición de página, reflejo al puntero; en reposo solo se mueve lo urgente |
+| Alerta urgente | Una fila roja | Tarjeta con halo coral + la habitación entera se entibia (D-038) |
+| Personalidad | Institucional | Un símbolo con cara que parpadea mientras carga |
+
+- **Símbolo:** `Isotipo` en `components/marca/marca.tsx` (`CASA_D`, `BOCA_D`). Cuerpo `--marca-cuerpo` (lima), trazo
+  `--marca-tinta`. Con `vivo`, los ojos parpadean (solo si no hay `prefers-reduced-motion`).
+- **Logotipo:** "Vesta" en `--text` + "Care" en `--accent-500`, Atkinson Hyperlegible Next 800, tracking −0,03 em,
+  `translate="no"`.
+- **Ícono de app:** `IconoApp`, el símbolo sobre un cuadrado redondeado `--marca-fondo` con halo `--marca-halo`.
+- **Favicon y PNG:** `favicon.svg`, `favicon-32.png`, `apple-touch-icon.png` (180), `icon-512.png`, `og.png`.
+  Generados por `pnpm marca` desde `/marca/icono` y `/marca/og`.
+
+### Primera versión (archivada)
+
+Tres exploraciones de isotipo en trazo (anillo de pulso, hogar encendido, casa-reloj); se eligió "Hogar encendido"
+con Plus Jakarta Sans y acento lavanda. Quedó reemplazada por el rediseño de arriba; las capturas de esa etapa están
+en la historia de git.
 
 ## 4. Crítica (`design:design-critique`)
 

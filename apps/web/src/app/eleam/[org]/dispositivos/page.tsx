@@ -15,6 +15,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Campo, Input, Select } from "@/components/ui/campo";
 
+const ESTADO_DISPOSITIVO: Record<string, string> = { activo: "Activo", sin_datos: "Sin datos", inactivo: "Inactivo", baja: "De baja" };
+
 interface Disp {
   id: string;
   fuente: Fuente;
@@ -68,12 +70,12 @@ export default function Dispositivos() {
           </Button>
         }
       />
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         {data.map((d) => {
           const consumo = FUENTE[d.fuente]?.tipo === "consumo";
           const I = consumo ? Smartphone : Radio;
           return (
-            <article key={d.id} className="flex flex-col gap-3 rounded-xl border border-border bg-bg p-4 shadow-1">
+            <article key={d.id} className="vidrio flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-bg p-4 shadow-1">
               <div className="flex items-start gap-3">
                 <span className="grid size-10 place-items-center rounded-lg bg-accent-50 text-accent-600">
                   <I aria-hidden className="size-5 stroke-[1.75]" />
@@ -84,7 +86,7 @@ export default function Dispositivos() {
                     {d.modelo} · {d.id_externo}
                   </p>
                 </div>
-                <span className={d.estado === "activo" ? "text-caption font-medium text-ok" : "text-caption text-muted"}>{d.estado === "activo" ? "Activo" : d.estado}</span>
+                <span className={d.estado === "activo" ? "text-caption font-medium text-ok" : "text-caption text-muted"}>{ESTADO_DISPOSITIVO[d.estado] ?? d.estado.replace(/_/g, " ")}</span>
               </div>
               <p className="text-small">{d.persona_nombre ? `${d.persona_nombre}${d.habitacion ? ` · ${d.habitacion}` : ""}` : <span className="text-muted">Sin asignar</span>}</p>
               <dl className="grid grid-cols-3 gap-2 rounded-md bg-surface p-3 text-small">

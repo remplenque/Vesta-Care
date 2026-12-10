@@ -34,7 +34,7 @@ export function Sparkline({
       aria-hidden={etiqueta ? undefined : true}
     >
       <path d={d} fill="none" stroke="var(--accent-300)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-      <circle cx={x(ult)} cy={y(v[ult])} r={4} fill="var(--accent-500)" stroke="var(--bg)" strokeWidth={2} />
+      <circle cx={x(ult)} cy={y(v[ult])} r={4} fill="var(--accent-500)" stroke="var(--fondo-0)" strokeWidth={2} />
     </svg>
   );
 }

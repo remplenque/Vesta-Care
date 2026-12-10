@@ -33,7 +33,7 @@ export function Notificaciones() {
       >
         <Bell aria-hidden className="size-5 stroke-[1.75]" />
         {sinLeer > 0 && (
-          <span className="tnum absolute right-1.5 top-1.5 grid min-w-4 place-items-center rounded-full bg-accent-600 px-1 text-[11px] font-semibold leading-4 text-white">
+          <span className="tnum absolute right-1.5 top-1.5 grid min-w-4 place-items-center rounded-full bg-accent-500 px-1 text-[11px] font-semibold leading-4 text-on-accent">
             {sinLeer}
           </span>
         )}
@@ -42,7 +42,7 @@ export function Notificaciones() {
         <Popover.Content
           align="end"
           sideOffset={8}
-          className="z-50 w-[min(360px,calc(100vw-24px))] animate-entra rounded-lg border border-border bg-bg shadow-2 focus:outline-none"
+          className="vidrio-flotante z-50 w-[min(360px,calc(100vw-24px))] animate-aparece rounded-lg border border-border-strong shadow-2 focus:outline-none"
         >
           <p className="border-b border-border px-4 py-3 text-small font-semibold">Notificaciones</p>
           <ul className="max-h-96 overflow-y-auto">

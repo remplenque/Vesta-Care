@@ -38,7 +38,7 @@ export function MetricTile({
   return (
     <div
       className={cn(
-        "flex min-w-0 flex-col rounded-lg border border-border bg-bg shadow-1",
+        "vidrio flex min-w-0 flex-col rounded-lg border border-border bg-bg shadow-1",
         grande ? "gap-3 p-5" : "gap-2 p-4",
         className,
       )}

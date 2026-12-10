@@ -4,16 +4,17 @@ import { LoaderCircle } from "lucide-react";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
 
-// Botón Vesta: primary (accent-600), secondary (borde), ghost, danger-soft (crit-bg + crit). Radio 12, foco shadow-focus.
+// Botón Vesta: primary (lima sólida con resplandor), secondary (vidrio con borde), ghost, danger-soft (crit-bg + crit).
+// Al presionar se hunde 3 % con el resorte (vidrio líquido); foco shadow-focus.
 export const buttonVariants = cva(
-  "inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium transition-[background-color,border-color,color,box-shadow,opacity] duration-[var(--dur-fast)] ease-vesta focus-visible:shadow-focus focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:stroke-[1.75]",
+  "inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-md font-semibold transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--dur)] ease-resorte active:scale-[0.97] focus-visible:shadow-focus focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:stroke-[1.75]",
   {
     variants: {
       variant: {
-        primary: "bg-accent-600 text-white shadow-1 hover:bg-accent-700 active:bg-accent-700",
-        secondary: "border border-border-strong bg-bg text-text hover:bg-surface-2 active:bg-surface-2",
+        primary: "bg-accent-500 text-on-accent shadow-1 hover:bg-accent-600 hover:shadow-acento",
+        secondary: "border border-border-strong bg-surface-2 text-text hover:border-accent-300 hover:bg-accent-50",
         ghost: "text-muted hover:bg-surface-2 hover:text-text",
-        "danger-soft": "bg-crit-bg text-crit hover:bg-crit-bg/70 border border-crit/15",
+        "danger-soft": "border border-crit/30 bg-crit-bg text-crit hover:border-crit/60",
         link: "text-accent-700 underline-offset-4 hover:underline px-0 min-h-0",
       },
       size: {

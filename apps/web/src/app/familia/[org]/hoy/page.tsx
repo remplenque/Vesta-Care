@@ -97,7 +97,7 @@ export default function Hoy() {
           </div>
           <ul className="flex flex-col gap-2">
             {recientes.map((a) => (
-              <li key={a.id} className="flex items-center gap-3 rounded-lg border border-border bg-bg px-4 py-3">
+              <li key={a.id} className="vidrio flex items-center gap-3 rounded-lg border border-border bg-bg px-4 py-3">
                 <SeveridadBadge severidad={a.severidad} />
                 <span className="min-w-0 flex-1 text-small">
                   <span className="font-medium">{primerNombre(a.persona_nombre)}</span> · {REGLA[a.regla]?.familia ?? a.titulo}
@@ -109,7 +109,7 @@ export default function Hoy() {
         </section>
       )}
       {gratis && (
-        <p className="rounded-lg border border-border bg-bg p-4 text-small text-muted">
+        <p className="vidrio rounded-lg border border-border bg-bg p-4 text-small text-muted">
           Con Familia Gratis recibes las alertas urgentes al instante y el resto en un resumen.{" "}
           <Link href={`/familia/${org}/planes`} className="font-medium text-accent-700 underline">
             Ver Familia Plus

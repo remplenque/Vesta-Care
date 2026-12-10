@@ -116,7 +116,7 @@ esto, `cn("text-caption text-muted")` borraba el tamaño al tratarlo como color.
 de datos (reloj sin señal, lotes) se ven como huecos y no se interpolan. La paleta se validó con la skill `dataviz`.
 
 ### D-021 · Plus Jakarta Sans con `word-spacing: 0.08em`
-Los títulos usan tracking negativo; con el espacio angosto de Jakarta las palabras se pegaban ("BuenasTardes"). Se
+*Reemplazada por D-037 (Atkinson Hyperlegible).* Los títulos usan tracking negativo; con el espacio angosto de Jakarta las palabras se pegaban ("BuenasTardes"). Se
 compensa en `h1, h2, h3, .font-display`.
 
 ### D-022 · Atajo de demo `/entrar?como=<correo>&ir=<ruta>`
@@ -190,3 +190,70 @@ como guía, los tokens propios y Playwright directo (e2e, axe y capturas). Ver `
 ### D-035 · Vitest para lógica pura de la web
 Vitest (`pnpm test`) cubre formato es-CL, geometría del gemelo (60 residentes sin taparse) y contraste de tokens. Los
 flujos completos son Playwright: un e2e por escenario S01–S11 y una suite de accesibilidad con axe.
+
+## Rediseño "Vidrio de bosque"
+
+### D-036 · Tema oscuro de vidrio con aurora quieta
+Vesta se diferencia de las fichas clínicas del rubro (claras, blancas, de tabla) con un tema oscuro verde bosque:
+la pantalla de la estación queda encendida de noche y no debe encandilar, y el teléfono de la familia se lee mejor de
+noche. La "vida" viene de la aurora de fondo, del filo de luz de cada panel y de un reflejo que sigue al puntero, no
+de animaciones en loop. La aurora es **estática**: animar capas detrás de `backdrop-filter` obliga a recomponer toda
+la pantalla en cada cuadro, y los PCs de estación tienen GPU integrada que además dibuja el gemelo.
+
+### D-037 · Marca de `main` recoloreada y Atkinson Hyperlegible
+Se retomó la dirección de marca de `main` (`design/Dirección recomendada`): el símbolo "casa que conversa", el
+logotipo en Atkinson Hyperlegible 800 y "Care" en el color de acento. El cuerpo del símbolo pasa a lima `#BDF26B` con
+tinta verde casi negra. Atkinson Hyperlegible Next (texto) y Mono (cifras técnicas) reemplazan a Inter y Plus Jakarta
+Sans: la diseñó el Braille Institute para baja visión, distingue bien `Il1` y `O0`, y le da a Vesta una voz propia.
+El lima es solo de acción, selección, foco y marca; "bien" es jade (`--ok`) para que el acento nunca se lea como salud.
+
+### D-038 · Luz ambiente cuando hay una urgente
+Con una alerta urgente abierta, `useTituloDocumento` pone `data-ambiente="alerta"` en `<html>` y una capa coral fija
+(`body::after`) sube de opacidad: toda la habitación se entibia, se ve de reojo desde lejos y no depende de mirar la
+cola. Es un solo cambio de opacidad (no un loop), se apaga al resolver y desaparece con `forced-colors`.
+
+### D-039 · Desenfoque solo en lo que flota
+`.vidrio` (tarjetas y paneles) es tinte translúcido + filo, sin `backdrop-filter`; `.vidrio-flotante` (barras,
+diálogos, menús, popovers, dock) sí desenfoca. El panel de residente que se abre sobre el gemelo usa el color del vidrio
+flotante sin desenfoque, porque desenfocar un canvas WebGL vivo cuesta un cuadro entero. `prefers-reduced-transparency`
+vuelve todo opaco.
+
+## Tema claro, barra superior y gemelo con entorno
+
+### D-040 · Tema claro "vidrio de día" junto al oscuro
+El oscuro sigue siendo la identidad, pero de día y en oficinas con luz la pantalla oscura cansa y algunas residencias
+la piden clara. El claro es **el mismo sistema con otros valores**: los mismos tokens bajo `html[data-tema="claro"]`,
+vidrio blanco, texto verde casi negro y verde bosque `#1F7A4D` como acento (la lima no llega a 3:1 sobre blanco; queda
+en la casa del logotipo). Sin preferencia guardada sigue `prefers-color-scheme`; elegir en el menú del perfil o con el
+botón sol/luna la guarda en `localStorage["vesta-tema"]`. Un script en el `<head>` fija el atributo antes del primer
+pintado para no parpadear. `tokens.test.ts` y la suite axe corren en los dos temas. Los colores del gemelo también
+cambian: de noche maqueta de vidrio bajo la luna, de día maqueta de arquitectura de muros blancos sobre pasto.
+
+### D-041 · Barra superior en vez de barra lateral en ELEAM
+La barra lateral ocupaba 240 px del gemelo y mezclaba vistas del turno con registros y planes que se usan poco. Arriba
+quedan solo las tres vistas del día a día (Turno, Residentes, Dispositivos) en una píldora centrada; lo demás pasa al
+menú del perfil. En el teléfono la navegación es una segunda fila de tres columnas, siempre visible (sin menú
+hamburguesa que esconda el turno).
+
+### D-042 · Bitácora, traslados y consentimientos en una vista "Registros"
+Son tres registros administrativos que se revisan, no se vigilan. Juntos en `/registro?ver=…` con pestañas, accesibles
+desde el menú del perfil y el perfil; las rutas antiguas redirigen y conservan sus parámetros (`?persona=`), así que
+los enlaces de la ficha de residente y del simulador siguen funcionando.
+
+### D-043 · Planes dentro del perfil
+El plan es de la residencia, no del turno: se ve como chip en el menú del perfil y completo en `/perfil` junto a la
+cuenta y la apariencia. `/planes` redirige a `/perfil#planes`.
+
+### D-044 · El plano se edita en el panel derecho del turno, con vista previa en vivo
+Editar el plano en una página aparte obligaba a imaginar el resultado. Ahora es la pestaña "Plano" del panel derecho
+del turno: el editor compacto (agregar zona en un menú, grilla de una columna) y el gemelo grande al lado dibujando el
+borrador al instante, con un chip "Vista previa del plano · sin guardar". La pestaña Alertas sigue a un clic y el
+editor se queda montado para no perder el borrador. Sin rol de dirección, el editor se ve pero no guarda (banner).
+
+### D-045 · Gemelo con entorno: pasto, árboles, sendero y muebles
+Una maqueta flotando en un fondo liso se leía como un diagrama. El entorno (`entorno.ts`) es **puro y determinista**
+(semilla del sitio con mulberry32), así que la misma residencia siempre tiene los mismos árboles y se puede probar:
+nada dentro del edificio ni sobre el sendero, y los lados que mira la cámara isométrica (este y sur) despejados 4,5 m
+para que ningún árbol tape una habitación. Los muebles salen del plano (camas = `camas.length`, respaldo lejos de la
+puerta) para que la cuidadora reconozca cada pieza. Todo va instanciado y las texturas son procedurales en gris
+teñidas por token (sin descargas): con 60 residentes el p95 sigue en 16,8 ms en una Intel UHD 610.

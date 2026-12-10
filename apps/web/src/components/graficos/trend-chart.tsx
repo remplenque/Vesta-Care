@@ -181,12 +181,12 @@ export function TrendChart({ datos, alto = 220, tabla = false }: { datos: Tenden
             width={g.w}
             y={g.y(Math.min(g.ua, g.ticks[g.ticks.length - 1]))}
             height={Math.max(0, g.y(Math.max(g.ub, g.ticks[0])) - g.y(Math.min(g.ua, g.ticks[g.ticks.length - 1])))}
-            fill="var(--surface-2)"
+            fill="var(--banda)"
             opacity={0.7}
           />
         )}
         {!barras && datos.metrica === "spo2" && g.ub != null && (
-          <rect x={M.l} width={g.w} y={g.y(100)} height={Math.max(0, g.y(g.ub) - g.y(100))} fill="var(--surface-2)" opacity={0.7} />
+          <rect x={M.l} width={g.w} y={g.y(100)} height={Math.max(0, g.y(g.ub) - g.y(100))} fill="var(--banda)" opacity={0.7} />
         )}
         {g.ticks.map((t) => (
           <g key={t}>
@@ -217,7 +217,8 @@ export function TrendChart({ datos, alto = 220, tabla = false }: { datos: Tenden
             const r = Math.min(4, hgt, ancho_barra / 2);
             const x0 = g.x(i) - ancho_barra / 2;
             const d = `M${x0},${base}V${y + r}Q${x0},${y} ${x0 + r},${y}H${x0 + ancho_barra - r}Q${x0 + ancho_barra},${y} ${x0 + ancho_barra},${y + r}V${base}Z`;
-            return <path key={p.t} d={d} fill="var(--accent-500)" opacity={foco == null || foco === i ? 1 : 0.55} />;
+            // Barras calmas (lima apagada); la del foco, o la última si no hay foco, en lima brillante.
+            return <path key={p.t} d={d} fill={foco === i || (foco == null && i === pts.length - 1) ? "var(--accent-500)" : "var(--accent-300)"} />;
           })
         ) : (
           <>
@@ -225,22 +226,22 @@ export function TrendChart({ datos, alto = 220, tabla = false }: { datos: Tenden
             <path d={linea} fill="none" stroke="var(--accent-500)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
             {pts.map((p, i) =>
               fuera(p.valor) ? (
-                <circle key={p.t} cx={g.x(i)} cy={g.y(p.valor)} r={4.5} fill={colorFuera(p.valor)} stroke="var(--bg)" strokeWidth={2} />
+                <circle key={p.t} cx={g.x(i)} cy={g.y(p.valor)} r={4.5} fill={colorFuera(p.valor)} stroke="var(--fondo-0)" strokeWidth={2} />
               ) : null,
             )}
-            <circle cx={g.x(pts.length - 1)} cy={g.y(pts[pts.length - 1].valor)} r={4} fill="var(--accent-500)" stroke="var(--bg)" strokeWidth={2} />
+            <circle cx={g.x(pts.length - 1)} cy={g.y(pts[pts.length - 1].valor)} r={4} fill="var(--accent-500)" stroke="var(--fondo-0)" strokeWidth={2} />
           </>
         )}
         {pf && foco != null && (
           <g pointerEvents="none">
             <line x1={g.x(foco)} x2={g.x(foco)} y1={M.t} y2={M.t + g.h} stroke="var(--border-strong)" strokeWidth={1} />
-            {!barras && <circle cx={g.x(foco)} cy={g.y(pf.valor)} r={5} fill="var(--accent-600)" stroke="var(--bg)" strokeWidth={2} />}
+            {!barras && <circle cx={g.x(foco)} cy={g.y(pf.valor)} r={5} fill="var(--accent-600)" stroke="var(--fondo-0)" strokeWidth={2} />}
           </g>
         )}
       </svg>
       {pf && foco != null && (
         <div
-          className="pointer-events-none absolute top-1 z-10 rounded-md border border-border bg-bg px-3 py-2 shadow-2"
+          className="vidrio-flotante pointer-events-none absolute top-1 z-10 rounded-md border border-border-strong px-3 py-2 shadow-2"
           style={{ left: Math.min(Math.max(0, g.x(foco) - 70), ancho - 150), minWidth: 140 }}
           aria-live="polite"
         >
@@ -263,7 +264,7 @@ export function TrendChart({ datos, alto = 220, tabla = false }: { datos: Tenden
 export function LeyendaUmbrales({ className }: { className?: string }) {
   return (
     <p className={cn("flex items-center gap-2 text-caption text-muted", className)}>
-      <span aria-hidden className="inline-block h-3 w-5 rounded-sm bg-surface-2" />
+      <span aria-hidden className="inline-block h-3 w-5 rounded-sm bg-[var(--banda)] ring-1 ring-border-strong" />
       Rango esperado. Umbrales de ejemplo: ajústalos con el equipo de salud.
     </p>
   );

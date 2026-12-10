@@ -1,0 +1,48 @@
+"use client";
+import { ArrowRightLeft, FileText, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { cn } from "@/lib/cn";
+import { Pagina } from "@/components/vesta/encabezado";
+import { Bitacora } from "./bitacora";
+import { Traslados } from "./traslados";
+import { Consentimientos } from "./consentimientos";
+
+export type VistaRegistro = "bitacora" | "traslados" | "consentimientos";
+
+const PESTANAS: { vista: VistaRegistro; texto: string; icono: typeof FileText }[] = [
+  { vista: "bitacora", texto: "Bitácora", icono: FileText },
+  { vista: "traslados", texto: "Traslados", icono: ArrowRightLeft },
+  { vista: "consentimientos", texto: "Consentimientos", icono: ShieldCheck },
+];
+
+/** Registros: lo que queda escrito del turno (bitácora), los cambios de residencia (traslados) y lo autorizado (consentimientos). */
+export function Registro({ slug, vista }: { slug: string; vista: VistaRegistro }) {
+  return (
+    <Pagina>
+      <nav aria-label="Registros" className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p className="text-small font-semibold uppercase tracking-[0.08em] text-subtle">Registros</p>
+        <ul className="flex max-w-full gap-1 overflow-x-auto rounded-full border border-border bg-campo p-1">
+          {PESTANAS.map(({ vista: v, texto, icono: I }) => (
+            <li key={v} className="shrink-0">
+              <Link
+                href={`/eleam/${slug}/registro?ver=${v}`}
+                scroll={false}
+                aria-current={v === vista ? "page" : undefined}
+                className={cn(
+                  "flex h-9 items-center gap-2 rounded-full px-4 text-small font-semibold transition-[background-color,color,box-shadow] duration-[var(--dur)] ease-resorte focus-visible:shadow-focus focus-visible:outline-none max-sm:h-11",
+                  v === vista ? "bg-accent-500 text-on-accent shadow-acento" : "text-muted hover:bg-surface-2 hover:text-text",
+                )}
+              >
+                <I aria-hidden className="size-4 stroke-[2]" />
+                {texto}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div key={vista} className="animate-pagina">
+        {vista === "bitacora" ? <Bitacora /> : vista === "traslados" ? <Traslados /> : <Consentimientos />}
+      </div>
+    </Pagina>
+  );
+}

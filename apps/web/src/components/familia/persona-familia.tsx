@@ -48,7 +48,7 @@ export function AlertaUrgente({ alerta, persona, slug, vinculado, puedeGestionar
     <section
       role="alert"
       aria-labelledby={`urg-${alerta.id}`}
-      className={cn("animate-entra rounded-xl border p-5 shadow-2 sm:p-6", reconocida ? "border-border bg-bg" : "border-crit/25 bg-crit-bg")}
+      className={cn("vidrio animate-entra rounded-xl border p-5 shadow-2 sm:p-6", reconocida ? "border-border bg-bg" : "border-crit/40 bg-crit-bg shadow-crit")}
     >
       <p className={cn("text-small font-semibold", reconocida ? "text-muted" : "text-crit")}>
         {reconocida ? `Atendida por ${alerta.reconocida_por_nombre ?? "alguien del círculo"}` : "Urgente"} · {hace(alerta.abierta_en, ahora)}
@@ -97,7 +97,7 @@ export function HeroPersona({ p, slug, vinculado }: { p: Persona; slug: string; 
     <section className="flex flex-col gap-4" aria-labelledby={`hero-${p.id}`}>
       <Link
         href={`/familia/${slug}/persona/${p.id}`}
-        className="group flex items-center gap-4 rounded-xl border border-border bg-bg p-5 shadow-1 transition-shadow hover:shadow-2 focus-visible:shadow-focus focus-visible:outline-none sm:p-6"
+        className="vidrio elevable group flex items-center gap-4 rounded-xl border border-border bg-bg p-5 shadow-1 focus-visible:shadow-focus focus-visible:outline-none sm:p-6"
       >
         <PersonaAvatar iniciales={p.iniciales} estado={p.estado} tamano="xl" />
         <div className="min-w-0 flex-1">
@@ -162,7 +162,7 @@ export function HeroPersona({ p, slug, vinculado }: { p: Persona; slug: string; 
         </div>
       )}
       {!p.monitoreado && (
-        <p className="rounded-lg border border-border bg-bg p-4 text-small text-muted">
+        <p className="vidrio rounded-lg border border-border bg-bg p-4 text-small text-muted">
           Vesta no está recibiendo datos de {primerNombre(p.nombres)} porque no hay un consentimiento vigente.{" "}
           {!vinculado && (
             <Link href={`/familia/${slug}/consentimiento`} className="font-medium text-accent-700 underline">
@@ -186,7 +186,7 @@ export function PersonaBloqueada({ p, onActivar }: { p: Persona; onActivar: () =
   const nombre = primerNombre(p.nombres);
   if (p.bloqueo === "sin_permiso")
     return (
-      <section className="rounded-xl border border-border bg-bg p-6 shadow-1">
+      <section className="vidrio rounded-xl border border-border bg-bg p-6 shadow-1">
         <div className="flex items-center gap-4">
           <PersonaAvatar iniciales={p.iniciales} estado="sin_monitoreo" tamano="lg" />
           <div>
@@ -200,7 +200,7 @@ export function PersonaBloqueada({ p, onActivar }: { p: Persona; onActivar: () =
       </section>
     );
   return (
-    <section className="overflow-hidden rounded-xl border border-accent-100 bg-bg shadow-2">
+    <section className="vidrio overflow-hidden rounded-xl border border-accent-100 bg-bg shadow-2">
       <div className="flex items-center gap-4 bg-accent-50 p-6">
         <PersonaAvatar iniciales={p.iniciales} estado="ok" tamano="lg" />
         <div>
@@ -209,7 +209,7 @@ export function PersonaBloqueada({ p, onActivar }: { p: Persona; onActivar: () =
         </div>
       </div>
       <div className="flex flex-col gap-4 p-6">
-        <ul className="grid gap-2 text-body sm:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-2 text-body sm:grid-cols-3">
           <li className="rounded-md bg-surface p-3">Cómo está hoy: pulso, pasos y sueño.</li>
           <li className="rounded-md bg-surface p-3">Aviso inmediato si algo urgente pasa.</li>
           <li className="rounded-md bg-surface p-3">Sin plano ni ubicación exacta: su privacidad primero.</li>

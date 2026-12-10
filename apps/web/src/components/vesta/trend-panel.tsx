@@ -40,7 +40,7 @@ export function TrendPanel({
   const fmt = (v?: number | null) => (metrica === "sueno" ? duracionSueno(v) : num(v, metrica === "spo2" ? 1 : 0));
 
   return (
-    <section className={cn("rounded-lg border border-border bg-bg p-4 shadow-1 sm:p-5", className)} aria-labelledby="tendencias-titulo">
+    <section className={cn("vidrio rounded-lg border border-border bg-bg p-4 shadow-1 sm:p-5", className)} aria-labelledby="tendencias-titulo">
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <h2 id="tendencias-titulo" className="mr-auto text-h3 font-semibold">
           Tendencias

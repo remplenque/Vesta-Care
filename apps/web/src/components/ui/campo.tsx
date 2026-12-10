@@ -4,7 +4,7 @@ import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 const base =
-  "w-full rounded-md border border-border-strong bg-bg px-3 text-body text-text placeholder:text-subtle transition-shadow duration-[var(--dur-fast)] focus-visible:border-accent-500 focus-visible:shadow-focus focus-visible:outline-none disabled:opacity-50 aria-[invalid=true]:border-crit";
+  "w-full rounded-md border border-border-strong bg-campo px-3 text-body text-text placeholder:text-subtle transition-[box-shadow,border-color] duration-[var(--dur-fast)] hover:border-accent-300 focus-visible:border-accent-500 focus-visible:shadow-focus focus-visible:outline-none disabled:opacity-50 aria-[invalid=true]:border-crit";
 
 export function Input({ className, ...p }: ComponentProps<"input">) {
   return <input className={cn(base, "h-11", className)} {...p} />;

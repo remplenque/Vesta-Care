@@ -50,7 +50,7 @@ export function PanelPersona({
       ref={ref}
       tabIndex={-1}
       aria-label={`${p.nombres} ${p.apellidos}`}
-      className="absolute inset-y-3 right-3 z-10 flex w-[min(360px,calc(100%-24px))] animate-[entra-lateral_var(--dur-slow)_var(--ease)] flex-col overflow-y-auto rounded-xl border border-border bg-bg shadow-2 focus:outline-none"
+      className="absolute inset-y-3 right-3 z-10 flex w-[min(360px,calc(100%-24px))] animate-[entra-lateral_var(--dur-slow)_var(--ease)] vidrio flex-col overflow-y-auto rounded-xl border border-border-strong bg-[var(--vidrio-flotante)] shadow-2 focus:outline-none"
     >
       <div className="flex items-start gap-3 border-b border-border p-4">
         <PersonaAvatar iniciales={p.iniciales} estado={p.estado} tamano="lg" />

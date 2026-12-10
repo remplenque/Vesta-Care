@@ -19,13 +19,13 @@ export function PlanCard({
   return (
     <article
       className={cn(
-        "relative flex flex-col gap-4 rounded-xl border bg-bg p-6 shadow-1",
+        "vidrio relative flex flex-col gap-4 rounded-xl border bg-bg p-6 shadow-1",
         actual ? "border-2 border-accent-600" : "border-border",
       )}
       aria-current={actual ? "true" : undefined}
     >
       {actual && (
-        <span className="absolute -top-3 left-5 rounded-full bg-accent-600 px-2.5 py-0.5 text-caption font-medium text-white">Tu plan</span>
+        <span className="absolute -top-3 left-5 rounded-full bg-accent-500 px-2.5 py-0.5 text-caption font-medium text-on-accent">Tu plan</span>
       )}
       <div>
         <h3 className="text-h3 font-semibold">{plan.nombre}</h3>

@@ -1,88 +1,262 @@
 @import "tailwindcss";
 
-/* ───────────────────────── Tokens Vesta (fuente de verdad: docs/DISENO_SISTEMA.md) ─────────────────────────
-   Contrastes verificados contra blanco (WCAG). No cambiar valores sin volver a verificar.
-   Modo oscuro: fuera del MVP; basta con redefinir estas variables bajo [data-theme="dark"]. */
+/* ───────────────────────── Tokens Vesta · "Vidrio de bosque" (fuente de verdad: docs/DISENO_SISTEMA.md) ─────────────────────────
+   Tema oscuro de vidrio: fondo bosque casi negro con una aurora fija, paneles translúcidos verdes y detalles en lima
+   brillante. Los contrastes se verifican en src/app/tokens.test.ts componiendo cada capa translúcida sobre el punto
+   más claro de la aurora (el peor caso). No cambiar valores sin correr `pnpm test`. */
 :root {
-  /* Base */
-  --bg: #ffffff;
-  --surface: #fafaf8;
-  --surface-2: #f3f2ef;
-  --border: #e7e5e0;
-  --border-strong: #d6d3cc;
+  color-scheme: dark;
+
+  /* Fondo de página y aurora (capa fija detrás de todo, sin animación continua: ver D-036) */
+  --fondo-0: #03100b;
+  --fondo-1: #020a07;
+  --aurora-1: rgba(52, 211, 140, 0.26); /* esmeralda, arriba a la izquierda: el punto más claro (peor caso de contraste) */
+  --aurora-2: rgba(26, 170, 160, 0.2); /* turquesa, arriba a la derecha */
+  --aurora-3: rgba(160, 220, 70, 0.12);
+  --aurora-4: rgba(20, 120, 90, 0.16); /* bosque profundo, a media altura a la izquierda */ /* musgo-lima, abajo */
+  --aurora-alerta: rgba(255, 94, 87, 0.16); /* luz ambiente cuando hay una alerta urgente abierta (D-038) */
+  --terminal: #020a07; /* consola de payloads del simulador: oscura en ambos temas */
+
+  /* Superficies de vidrio */
+  --bg: rgba(20, 48, 39, 0.66); /* panel / tarjeta */
+  --vidrio-flotante: rgba(16, 40, 32, 0.84); /* barras, diálogos, menús: con desenfoque de fondo */
+  --surface: rgba(255, 255, 255, 0.035); /* pozo sutil dentro de un panel */
+  --surface-2: rgba(255, 255, 255, 0.06); /* hover / inset */
+  --campo: rgba(0, 0, 0, 0.28); /* fondo de campos de texto: más oscuro que el panel, se lee como hundido */
+  --velo: rgba(1, 8, 6, 0.62); /* detrás de diálogos y menús */
+  --banda: rgba(178, 240, 208, 0.09); /* rango esperado en los gráficos */
+  --border: rgba(178, 240, 208, 0.11);
+  --border-strong: rgba(178, 240, 208, 0.24);
+  --brillo: rgba(200, 255, 225, 0.075); /* reflejo especular que sigue al puntero sobre el vidrio */
+  --filo: linear-gradient(150deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.03) 28%, rgba(255, 255, 255, 0) 62%, rgba(189, 242, 107, 0.16));
 
   /* Texto */
-  --text: #1f2328;
-  --text-muted: #5f6672;
-  --text-subtle: #696e78; /* 4,57:1 sobre surface-2; antes #8a8f98 (3,3:1) no pasaba AA en texto chico */
+  --text: #eaf6ef;
+  --text-muted: #a9c7ba; /* 6,4:1 en el peor caso */
+  --text-subtle: #94b3a6; /* 5,1:1 en el peor caso */
 
-  /* Acento: lavanda humo */
-  --accent-50: #f6f4fb;
-  --accent-100: #eeebf6;
-  --accent-200: #dcd6ec;
-  --accent-300: #b9b0d6;
-  --accent-500: #7c6fae;
-  --accent-600: #6a5d9c;
-  --accent-700: #574b85;
+  /* Acento: lima "brote". Solo acción, selección, foco y marca; nunca salud. */
+  --accent-50: rgba(189, 242, 107, 0.08);
+  --accent-100: rgba(189, 242, 107, 0.14);
+  --accent-200: rgba(189, 242, 107, 0.3);
+  --accent-300: #7fa84a;
+  --accent-500: #bdf26b;
+  --accent-600: #cdf68a;
+  --accent-700: #d2f79a; /* texto de acento sobre vidrio */
+  --on-accent: #0a1f10; /* texto sobre lima: 13:1 */
 
-  /* Estados */
-  --ok: #4a6b5b;
-  --ok-bg: #eaf1ed;
-  --ok-dot: #7fa393;
-  --warn: #8a5a17;
-  --warn-bg: #fbf1e2;
-  --warn-dot: #d9a35b;
-  --crit: #9e4744;
-  --crit-bg: #fbeae9;
-  --crit-dot: #d46a6a;
-  --nodata: #5f6672;
-  --nodata-bg: #f1f1ef;
-  --info: var(--accent-700);
-  --info-bg: var(--accent-50);
+  /* Estados (texto · fondo translúcido · punto). El punto brilla sobre oscuro; el texto siempre va con ícono. */
+  --ok: #74e0aa;
+  --ok-bg: rgba(95, 214, 155, 0.14);
+  --ok-dot: #5fd69b;
+  --warn: #f6c56e;
+  --warn-bg: rgba(242, 179, 61, 0.14);
+  --warn-dot: #f2b33d;
+  --crit: #ff9c93;
+  --crit-bg: rgba(255, 94, 87, 0.16);
+  --crit-dot: #ff5e57;
+  --nodata: #a9b8b1;
+  --nodata-bg: rgba(169, 184, 177, 0.12);
+  --info: #86d3f4;
+  --info-bg: rgba(121, 205, 242, 0.13);
 
-  /* Gemelo (tonos casi blancos por tipo de zona) */
-  --zona-habitacion: #f4f2f8;
-  --zona-comun: #f2f5f3;
-  --zona-enfermeria: #f7f3ee;
-  --zona-pasillo: #fafaf8;
-  --zona-patio: #e9efe6;
-  --zona-hall: #f6f5f2;
-  --gemelo-muro: #ffffff;
-  --gemelo-base: #f1efea;
-  --gemelo-arbol: #d3ddd0;
+  /* Marca: "la casa que conversa" (dirección de marca de main) en lima sobre bosque */
+  --marca-cuerpo: var(--accent-500);
+  --marca-tinta: #0a1f10;
+  --marca-mejilla: rgba(255, 143, 134, 0.62);
+  --marca-boca: #7a2d2d;
+  --marca-fondo: #06190f;
+  --marca-halo: #154f37;
+  --marca-filo: rgba(189, 242, 107, 0.28);
+
+  /* Gemelo 3D (three.js lee estos tokens: deben ser hex opacos; los números son intensidades de luz).
+     De noche: jardín de bosque iluminado por la luna, muros de vidrio con filo brillante. */
+  --gemelo-fondo: #051510;
+  --gemelo-cielo-alto: #020b08; /* cielo detrás del lienzo (CSS) */
+  --gemelo-cielo-bajo: #0b2a1e;
+  --gemelo-cielo: #d8f7e6; /* luz de cielo (hemisférica) */
+  --gemelo-base: #0a1f18; /* luz de suelo (hemisférica) */
+  --gemelo-sol: #dff3ff; /* luna */
+  --gemelo-luz-ambiente: 1.45;
+  --gemelo-luz-cielo: 0.45;
+  --gemelo-luz-sol: 1.05;
+  --gemelo-pasto: #163824;
+  --gemelo-tierra: #22170f;
+  --gemelo-sendero: #2b3a33;
+  --gemelo-muro: #8fd9b8; /* muros de vidrio: el material los vuelve translúcidos */
+  --gemelo-muro-opacidad: 0.4;
+  --gemelo-filo: #b8f5d6; /* filo brillante sobre cada muro */
+  --gemelo-capsula: #e3f7ec;
+  --gemelo-capsula-off: #55665f;
+  --gemelo-sin-datos: #6f8a80;
+  --gemelo-crit-piso: #4d1f1c;
+  --gemelo-warn-piso: #4a3912;
+  --zona-habitacion: #123a30;
+  --zona-comun: #15432f;
+  --zona-enfermeria: #153a3e;
+  --zona-pasillo: #0d2820;
+  --zona-patio: #1a4524;
+  --zona-hall: #133528;
+  --gemelo-arbol: #2f7d4f;
+  --gemelo-copa-1: #1f5a38;
+  --gemelo-copa-2: #276b45;
+  --gemelo-copa-3: #2f6a2f;
+  --gemelo-conifera: #164632;
+  --gemelo-tronco: #33261b;
+  --gemelo-arbusto: #1c5034;
+  --gemelo-flor-1: #9fd85a;
+  --gemelo-flor-2: #e8837c;
+  --gemelo-madera: #3b2c20;
+  --gemelo-tela: #22504a;
+  --gemelo-blanco: #93ada3;
+  --gemelo-sofa: #2a4a3c;
+  --gemelo-metal: #45544f;
+  --gemelo-maceta: #4a2f22;
   /* Caras en sombra de la maqueta de marca (OG): lado izquierdo y derecho de cada volumen */
-  --gemelo-muro-izq: #e6e3ec;
-  --gemelo-muro-der: #d9d5e2;
-  --gemelo-base-izq: #e4e0d8;
-  --gemelo-base-der: #d8d3c9;
-  --gemelo-base-junta: #e2ddd3;
-  --gemelo-losa: #fbfaf7;
-  --gemelo-losa-izq: #ebe7df;
-  --gemelo-losa-der: #dfdad0;
-  --gemelo-arbol-sombra: #cbd3c5;
-  --gemelo-arbol-tronco: #b9ad9c;
-  --gemelo-arbol-copa: #e1e8de;
+  --gemelo-muro-izq: #5fa98a;
+  --gemelo-muro-der: #3f8068;
+  --gemelo-base-izq: #071712;
+  --gemelo-base-der: #05110d;
+  --gemelo-base-junta: #123128;
+  --gemelo-losa: #0e2a21;
+  --gemelo-losa-izq: #0a2019;
+  --gemelo-losa-der: #071813;
+  --gemelo-arbol-sombra: #04120d;
+  --gemelo-arbol-tronco: #4a3b2b;
+  --gemelo-arbol-copa: #4fae73;
 
-  /* Forma y profundidad */
-  --radius-sm: 8px;
-  --radius: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 24px;
-  --shadow-1: 0 1px 2px rgba(31, 35, 40, 0.04), 0 1px 1px rgba(31, 35, 40, 0.03);
-  --shadow-2: 0 4px 16px rgba(31, 35, 40, 0.06), 0 1px 3px rgba(31, 35, 40, 0.04);
-  --shadow-focus: 0 0 0 3px var(--accent-200);
+  /* Forma y profundidad: sombras profundas + un filo de luz arriba (el borde del vidrio) */
+  --radius-sm: 10px;
+  --radius: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --shadow-1: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px -14px rgba(0, 0, 0, 0.55);
+  --shadow-2: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 28px 56px -18px rgba(0, 0, 0, 0.7), 0 4px 14px rgba(0, 0, 0, 0.35);
+  --shadow-focus: 0 0 0 2px var(--fondo-0), 0 0 0 4px var(--accent-500);
+  --resplandor-acento: 0 0 0 1px rgba(189, 242, 107, 0.35), 0 10px 30px -10px rgba(189, 242, 107, 0.55);
+  --resplandor-crit: 0 0 0 1px rgba(255, 94, 87, 0.55), 0 16px 40px -14px rgba(255, 94, 87, 0.6);
 
-  /* Movimiento */
+  /* Movimiento: salida rápida, llegada suave; el resorte da el "rebote" del vidrio líquido */
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-resorte: linear(0, 0.13 6%, 0.48 15%, 0.82 25%, 1.02 36%, 1.07 44%, 1.04 54%, 0.99 70%, 1);
   --dur-fast: 120ms;
-  --dur: 200ms;
-  --dur-slow: 320ms;
+  --dur: 220ms;
+  --dur-slow: 380ms;
+}
+
+/* ───────────────────────── Tema claro · "Vidrio de día" ─────────────────────────
+   El mismo sistema, de día: blanco con vidrio lechoso, tinta de bosque y verdes como detalle. El script de
+   app/layout.tsx pone data-tema antes del primer cuadro (preferencia guardada o la del sistema). */
+:root[data-tema="claro"] {
+  color-scheme: light;
+
+  --fondo-0: #f6faf7;
+  --fondo-1: #edf5ef;
+  --aurora-1: rgba(96, 205, 150, 0.3); /* el punto más verde (peor caso de contraste) */
+  --aurora-2: rgba(80, 190, 180, 0.2);
+  --aurora-3: rgba(189, 242, 107, 0.3);
+  --aurora-4: rgba(70, 160, 110, 0.12);
+  --aurora-alerta: rgba(240, 80, 70, 0.14);
+
+  --bg: rgba(255, 255, 255, 0.76);
+  --vidrio-flotante: rgba(255, 255, 255, 0.84);
+  --surface: rgba(16, 72, 48, 0.035);
+  --surface-2: rgba(16, 72, 48, 0.065);
+  --campo: rgba(255, 255, 255, 0.92);
+  --velo: rgba(10, 36, 26, 0.34);
+  --banda: rgba(31, 122, 77, 0.1);
+  --border: rgba(16, 72, 48, 0.13);
+  --border-strong: rgba(16, 72, 48, 0.26);
+  --brillo: rgba(255, 255, 255, 0.75);
+  --filo: linear-gradient(150deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.45) 30%, rgba(255, 255, 255, 0) 62%, rgba(120, 200, 60, 0.4));
+
+  --text: #0b241a;
+  --text-muted: #3b5a4c;
+  --text-subtle: #4b695c;
+
+  /* Acento de día: verde bosque (lima sobre blanco no se lee). La lima queda en la marca y los reflejos. */
+  --accent-50: rgba(31, 122, 77, 0.06);
+  --accent-100: rgba(31, 122, 77, 0.11);
+  --accent-200: rgba(31, 122, 77, 0.24);
+  --accent-300: #86c79f;
+  --accent-500: #1f7a4d;
+  --accent-600: #186a42;
+  --accent-700: #135c37;
+  --on-accent: #ffffff;
+
+  --ok: #17704a;
+  --ok-bg: rgba(34, 160, 100, 0.12);
+  --ok-dot: #1c9459;
+  --warn: #855000;
+  --warn-bg: rgba(232, 160, 32, 0.17);
+  --warn-dot: #b87a00;
+  --crit: #b0241c;
+  --crit-bg: rgba(229, 72, 64, 0.12);
+  --crit-dot: #dc3f36;
+  --nodata: #52625b;
+  --nodata-bg: rgba(82, 98, 91, 0.1);
+  --info: #0a6284;
+  --info-bg: rgba(20, 140, 190, 0.11);
+
+  --marca-cuerpo: #bdf26b; /* la casa sigue lima: es la marca */
+  --marca-filo: rgba(31, 122, 77, 0.3);
+
+  --shadow-1: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 2px rgba(16, 50, 36, 0.06), 0 10px 28px -14px rgba(16, 50, 36, 0.2);
+  --shadow-2: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 28px 56px -20px rgba(16, 50, 36, 0.3), 0 4px 14px rgba(16, 50, 36, 0.08);
+  --resplandor-acento: 0 0 0 1px rgba(31, 122, 77, 0.28), 0 10px 26px -10px rgba(31, 122, 77, 0.45);
+  --resplandor-crit: 0 0 0 1px rgba(220, 63, 54, 0.45), 0 14px 34px -14px rgba(220, 63, 54, 0.45);
+
+  /* Gemelo de día: pasto, árboles y una casa de muros blancos cortados a media altura (maqueta de arquitectura). */
+  --gemelo-fondo: #eef6f1;
+  --gemelo-cielo-alto: #d6ece1;
+  --gemelo-cielo-bajo: #f7fbf8;
+  --gemelo-cielo: #ffffff;
+  --gemelo-base: #b4cfa8;
+  --gemelo-sol: #fff4e2;
+  --gemelo-luz-ambiente: 0.6;
+  --gemelo-luz-cielo: 0.26;
+  --gemelo-luz-sol: 0.55;
+  --gemelo-pasto: #86c06a;
+  --gemelo-tierra: #85664a;
+  --gemelo-sendero: #e2dccf;
+  --gemelo-muro: #fbfaf6;
+  --gemelo-muro-opacidad: 1;
+  --gemelo-filo: #b9c9bf;
+  --gemelo-capsula: #ffffff;
+  --gemelo-capsula-off: #c3cbc7;
+  --gemelo-sin-datos: #9aa8a2;
+  --gemelo-crit-piso: #f6d0cb;
+  --gemelo-warn-piso: #f6e3bf;
+  --zona-habitacion: #eee3d2;
+  --zona-comun: #e9e0cf;
+  --zona-enfermeria: #e2eef0;
+  --zona-pasillo: #f2f0ea;
+  --zona-patio: #94c87a;
+  --zona-hall: #e6e0d2;
+  --gemelo-arbol: #4e9a4a;
+  --gemelo-copa-1: #4b9446;
+  --gemelo-copa-2: #3c8443;
+  --gemelo-copa-3: #6aa84c;
+  --gemelo-conifera: #2e6b45;
+  --gemelo-tronco: #7a5a3e;
+  --gemelo-arbusto: #4a8c42;
+  --gemelo-flor-1: #f2c94c;
+  --gemelo-flor-2: #e8837c;
+  --gemelo-madera: #b88a5c;
+  --gemelo-tela: #8dbca3;
+  --gemelo-blanco: #ffffff;
+  --gemelo-sofa: #7ba291;
+  --gemelo-metal: #c7cfcb;
+  --gemelo-maceta: #c27a52;
+  --gemelo-losa: #e4e2dc;
 }
 
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
+  --color-campo: var(--campo);
+  --color-velo: var(--velo);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
   --color-text: var(--text);
@@ -95,6 +269,7 @@
   --color-accent-500: var(--accent-500);
   --color-accent-600: var(--accent-600);
   --color-accent-700: var(--accent-700);
+  --color-on-accent: var(--on-accent);
   --color-ok: var(--ok);
   --color-ok-bg: var(--ok-bg);
   --color-ok-dot: var(--ok-dot);
@@ -108,6 +283,7 @@
   --color-nodata-bg: var(--nodata-bg);
   --color-info: var(--info);
   --color-info-bg: var(--info-bg);
+  --color-fondo: var(--fondo-0);
   --color-white: #ffffff;
   --color-transparent: transparent;
   --color-current: currentColor;
@@ -119,16 +295,20 @@
   --shadow-1: var(--shadow-1);
   --shadow-2: var(--shadow-2);
   --shadow-focus: var(--shadow-focus);
+  --shadow-acento: var(--resplandor-acento);
+  --shadow-crit: var(--resplandor-crit);
   --ease-vesta: var(--ease);
+  --ease-resorte: var(--ease-resorte);
 
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  /* Atkinson Hyperlegible Next: la tipografía de la dirección de marca (ver docs/DISENO_PLAN.md), diseñada para baja visión. */
+  --font-sans: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-atkinson-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
 
-  /* Escala tipográfica (sección 3 del prompt de diseño) */
-  --text-display: 36px;
+  /* Escala tipográfica */
+  --text-display: 38px;
   --text-display--line-height: 44px;
-  --text-h1: 28px;
+  --text-h1: 30px;
   --text-h1--line-height: 36px;
   --text-h2: 22px;
   --text-h2--line-height: 30px;
@@ -140,12 +320,14 @@
   --text-small--line-height: 20px;
   --text-caption: 13px;
   --text-caption--line-height: 18px;
-  --text-metric: 32px;
-  --text-metric--line-height: 36px;
+  --text-metric: 34px;
+  --text-metric--line-height: 38px;
 
   --animate-respira: respira 2.4s var(--ease) infinite;
   --animate-pulso: pulso 1.6s var(--ease) infinite;
   --animate-entra: entra var(--dur-slow) var(--ease) both;
+  --animate-pagina: pagina 460ms var(--ease) both;
+  --animate-aparece: aparece var(--dur-slow) var(--ease-resorte) both;
 }
 
 @keyframes respira {
@@ -153,24 +335,68 @@
   50% { opacity: 0.45; transform: scale(0.82); }
 }
 @keyframes pulso {
-  0% { opacity: 0.5; transform: scale(1); }
-  100% { opacity: 0; transform: scale(1.8); }
+  0% { opacity: 0.55; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.9); }
 }
 @keyframes entra-lateral {
-  from { opacity: 0; transform: translateX(24px); }
+  from { opacity: 0; transform: translateX(28px); }
   to { opacity: 1; transform: none; }
 }
 @keyframes entra {
-  from { opacity: 0; transform: translateY(4px); }
+  from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
+}
+@keyframes pagina {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+/* Diálogos y menús: crecen desde 96 % con el resorte, como una gota que se asienta. */
+@keyframes aparece {
+  from { opacity: 0; transform: scale(0.96) translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes parpadeo {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.12); }
+}
+@keyframes aparece-centro {
+  from { opacity: 0; transform: translate(-50%, -48%) scale(0.96); }
+  to { opacity: 1; transform: translate(-50%, -50%); }
 }
 
 @layer base {
   html {
     color: var(--text);
-    background: var(--surface);
-    font-feature-settings: "cv11";
+    background: var(--fondo-0);
     -webkit-tap-highlight-color: transparent;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+  /* La aurora: una capa fija pintada una vez (sin repintar al hacer scroll). El grano evita bandas en pantallas de 8 bits. */
+  body::before,
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+  body::before {
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .035 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"),
+      radial-gradient(60% 50% at 10% -6%, var(--aurora-1), transparent 70%),
+      radial-gradient(46% 42% at 94% 6%, var(--aurora-2), transparent 70%),
+      radial-gradient(58% 46% at 72% 108%, var(--aurora-3), transparent 70%),
+      radial-gradient(40% 50% at -6% 62%, var(--aurora-4), transparent 70%),
+      linear-gradient(180deg, var(--fondo-0), var(--fondo-1));
+  }
+  /* Luz ambiente: si hay una alerta urgente, la habitación se entibia. Un solo cambio de opacidad, no un loop. */
+  body::after {
+    background: radial-gradient(70% 60% at 50% -10%, var(--aurora-alerta), transparent 72%);
+    opacity: 0;
+    transition: opacity 1.2s var(--ease);
+  }
+  html[data-ambiente="alerta"] body::after {
+    opacity: 1;
   }
   /* Sin la espera de doble toque en controles táctiles; títulos sin viudas. */
   a, button, input, select, textarea, label, [role="button"] {
@@ -186,25 +412,175 @@
   }
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
-    letter-spacing: -0.01em;
-    /* Plus Jakarta Sans trae un espacio angosto: con tracking negativo las palabras se pegan. */
-    word-spacing: 0.08em;
+    letter-spacing: -0.015em;
+  }
+  h1 {
+    font-weight: 800;
   }
   :focus-visible {
     outline: none;
     box-shadow: var(--shadow-focus);
     border-radius: var(--radius-sm);
   }
-  ::selection { background: var(--accent-200); }
+  ::selection {
+    background: var(--accent-200);
+    color: var(--text);
+  }
+  option {
+    background: var(--fondo-0);
+    color: var(--text);
+  }
   .tnum { font-variant-numeric: tabular-nums; }
 }
 
-/* prefers-reduced-motion: sin pulsos ni respiración; las alertas usan un borde fijo. */
+@layer components {
+  /* Vidrio: tinte translúcido + filo de luz + un reflejo que sigue al puntero (lib/brillo.ts escribe --mx/--my). */
+  .vidrio {
+    position: relative;
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(540px circle at var(--mx, 24%) var(--my, -60%), var(--brillo), transparent 46%),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0) 42%);
+    border-color: var(--border);
+  }
+  /* Filo especular: un borde de 1 px con degradado (luz arriba a la izquierda, reflejo lima abajo a la derecha). */
+  .vidrio::after,
+  .vidrio-flotante::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: var(--filo);
+    -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+  /* Las barras (cabeceras, barra lateral) no llevan filo: su borde recto ya las separa. */
+  .sin-filo::after {
+    display: none;
+  }
+  /* Vidrio flotante: lo que va encima de otro contenido (barras, diálogos, menús, avisos) desenfoca lo de atrás. */
+  .vidrio-flotante {
+    position: relative;
+    background-color: var(--vidrio-flotante);
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 50%);
+    -webkit-backdrop-filter: blur(22px) saturate(150%);
+    backdrop-filter: blur(22px) saturate(150%);
+  }
+  /* Tarjeta que se puede tocar: sube 2 px y enciende su borde. */
+  .elevable {
+    transition:
+      transform var(--dur) var(--ease),
+      border-color var(--dur) var(--ease),
+      box-shadow var(--dur) var(--ease);
+  }
+  @media (hover: hover) {
+    .elevable:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-2);
+    }
+  }
+  /* Listas que entran en cascada (40 ms entre hijos, tope en el 10.º para no hacer esperar). */
+  .escalonado > * {
+    animation: entra var(--dur-slow) var(--ease) both;
+  }
+  .escalonado > :nth-child(2) { animation-delay: 40ms; }
+  .escalonado > :nth-child(3) { animation-delay: 80ms; }
+  .escalonado > :nth-child(4) { animation-delay: 120ms; }
+  .escalonado > :nth-child(5) { animation-delay: 160ms; }
+  .escalonado > :nth-child(6) { animation-delay: 200ms; }
+  .escalonado > :nth-child(7) { animation-delay: 240ms; }
+  .escalonado > :nth-child(8) { animation-delay: 280ms; }
+  .escalonado > :nth-child(9) { animation-delay: 320ms; }
+  .escalonado > :nth-child(n + 10) { animation-delay: 360ms; }
+}
+
+/* Accesibilidad del vidrio ─────────────────────────────────────────────────────────────────────────────── */
+
+/* Quien pide menos transparencia recibe superficies opacas del mismo tono (macOS/iOS "Reducir transparencia"). */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --bg: #12302a;
+    --vidrio-flotante: #0f2820;
+    --surface: #163a30;
+    --surface-2: #1d4438;
+    --campo: #0a1e18;
+    --velo: rgba(1, 8, 6, 0.85);
+    --brillo: transparent;
+    --filo: none;
+  }
+  .vidrio-flotante {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  body::before {
+    background: var(--fondo-0);
+  }
+  :root[data-tema="claro"] {
+    --bg: #ffffff;
+    --vidrio-flotante: #ffffff;
+    --surface: #f1f6f3;
+    --surface-2: #e7efea;
+    --campo: #ffffff;
+    --velo: rgba(10, 36, 26, 0.5);
+  }
+}
+
+/* Más contraste: superficies opacas, bordes visibles y texto secundario más claro. */
+@media (prefers-contrast: more) {
+  :root {
+    --bg: #0f2820;
+    --vidrio-flotante: #0c221b;
+    --surface: #133429;
+    --surface-2: #1a4134;
+    --border: rgba(214, 255, 232, 0.4);
+    --border-strong: rgba(214, 255, 232, 0.7);
+    --text-muted: #c9e2d6;
+    --text-subtle: #bcd6ca;
+    --brillo: transparent;
+  }
+  :root[data-tema="claro"] {
+    --bg: #ffffff;
+    --vidrio-flotante: #ffffff;
+    --surface: #f0f5f2;
+    --surface-2: #e4ede8;
+    --border: rgba(10, 40, 28, 0.45);
+    --border-strong: rgba(10, 40, 28, 0.75);
+    --text-muted: #243e32;
+    --text-subtle: #2c483b;
+  }
+  .vidrio-flotante {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Colores forzados (alto contraste de Windows): el vidrio se vuelve borde. */
+@media (forced-colors: active) {
+  .vidrio,
+  .vidrio-flotante {
+    border: 1px solid CanvasText;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  body::before,
+  body::after,
+  .vidrio::after,
+  .vidrio-flotante::after {
+    display: none;
+  }
+}
+
+/* prefers-reduced-motion: sin pulsos, cascadas ni reflejos que siguen al puntero; las alertas usan un borde fijo. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
     transition-duration: 0.001ms !important;
   }
   .pulso-fijo { box-shadow: 0 0 0 3px var(--crit-dot); }
+  .elevable:hover { transform: none; }
 }

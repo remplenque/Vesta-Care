@@ -203,7 +203,7 @@ test.describe("escenarios de la demo", () => {
     await expect(page.getByRole("heading", { name: "Solicitud enviada" })).toBeVisible();
 
     // Paula lo acepta y le asigna cama
-    await entrar(page, "paula@losaromos.demo", `/eleam/${AROMOS}/traslados`);
+    await entrar(page, "paula@losaromos.demo", `/eleam/${AROMOS}/registro?ver=traslados`);
     await page.getByRole("button", { name: "Aceptar traslado" }).first().click();
     const dialogo = page.getByRole("dialog");
     await dialogo.getByRole("button", { name: "Aceptar traslado" }).click();

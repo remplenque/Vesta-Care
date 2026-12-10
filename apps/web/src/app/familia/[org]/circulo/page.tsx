@@ -65,7 +65,7 @@ export default function Circulo() {
       )}
       <ul className="flex flex-col gap-2">
         {data?.miembros.map((m) => (
-          <li key={m.id} className="flex items-center gap-3 rounded-lg border border-border bg-bg px-4 py-3">
+          <li key={m.id} className="vidrio flex items-center gap-3 rounded-lg border border-border bg-bg px-4 py-3">
             <span className="grid size-10 place-items-center rounded-full bg-accent-100 text-small font-semibold text-accent-700">
               {m.nombre
                 .split(" ")
@@ -87,7 +87,7 @@ export default function Circulo() {
           </h2>
           <ul className="flex flex-col gap-2">
             {data.invitaciones.map((i) => (
-              <li key={i.id} className="flex items-center gap-3 rounded-lg border border-dashed border-border-strong bg-bg px-4 py-3 text-small">
+              <li key={i.id} className="vidrio flex items-center gap-3 rounded-lg border border-dashed border-border-strong bg-bg px-4 py-3 text-small">
                 <Mail aria-hidden className="size-4 text-muted" />
                 <span className="flex-1">
                   {i.nombre || i.email} · {ROL_TEXTO[i.rol] ?? i.rol}

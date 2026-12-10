@@ -1,6 +1,7 @@
 import { Turno } from "./turno";
 
-export default async function Page({ params }: PageProps<"/eleam/[org]/turno">) {
+export default async function Page({ params, searchParams }: PageProps<"/eleam/[org]/turno">) {
   const { org } = await params;
-  return <Turno slug={org} />;
+  const { panel } = await searchParams;
+  return <Turno slug={org} panelInicial={panel === "plano" ? "plano" : "alertas"} />;
 }

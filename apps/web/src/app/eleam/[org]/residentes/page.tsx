@@ -61,7 +61,7 @@ export default function Residentes() {
           {lista.length} de {Object.keys(personas).length}
         </p>
       </div>
-      <div className="overflow-x-auto rounded-xl border border-border bg-bg shadow-1">
+      <div className="vidrio overflow-x-auto rounded-xl border border-border bg-bg shadow-1">
         <table className="w-full min-w-[860px] text-small">
           <caption className="sr-only">Residentes y su estado</caption>
           <thead className="border-b border-border bg-surface text-left text-caption text-muted">

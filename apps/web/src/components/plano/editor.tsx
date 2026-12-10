@@ -11,6 +11,7 @@ import { Campo, Input, Select } from "@/components/ui/campo";
 import { Segmented } from "@/components/ui/segmented";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Kbd } from "@/components/ui/card";
+import { Menu, MenuContenido, MenuDisparador, MenuItem } from "@/components/ui/menu";
 import { useAncho } from "@/components/graficos/usar-ancho";
 
 const Gemelo = dynamic(() => import("@/components/gemelo/gemelo"), { ssr: false });
@@ -56,7 +57,31 @@ export function plantilla(n: number, piso = "P1"): Plano {
   return { version: 1, pisos: [{ id: piso, nombre: "Piso 1", altura_m: 2.6 }], zonas, beacons: [], exterior: [] };
 }
 
-export function EditorPlano({ inicial, sitioId, pro, onGuardado }: { inicial: Plano; sitioId: string; pro: boolean; onGuardado?: () => void }) {
+/**
+ * Editor del plano sobre una grilla de 1 m. `compacto` lo acomoda al panel derecho del turno: sin maqueta propia (el
+ * gemelo de al lado es la vista previa, vía `onCambio`) y en una sola columna. `activo` apaga los atajos de teclado
+ * cuando el panel está oculto.
+ */
+export function EditorPlano({
+  inicial,
+  sitioId,
+  pro,
+  onGuardado,
+  onCambio,
+  onSeleccion,
+  compacto = false,
+  activo = true,
+}: {
+  inicial: Plano;
+  sitioId: string;
+  pro: boolean;
+  onGuardado?: () => void;
+  onCambio?: (p: Plano) => void;
+  /** Zona elegida en la grilla (el turno lleva la cámara del gemelo hasta ella). */
+  onSeleccion?: (id: string | null) => void;
+  compacto?: boolean;
+  activo?: boolean;
+}) {
   const [plano, setPlano] = useState<Plano>(inicial);
   const [hist, setHist] = useState<{ atras: Plano[]; adelante: Plano[] }>({ atras: [], adelante: [] });
   const [sel, setSel] = useState<string | null>(null);
@@ -70,6 +95,12 @@ export function EditorPlano({ inicial, sitioId, pro, onGuardado }: { inicial: Pl
   const svg = useRef<SVGSVGElement>(null);
   const [lienzo, anchoLienzo] = useAncho<HTMLDivElement>(800);
   const sucio = JSON.stringify(plano) !== JSON.stringify(inicial);
+  useEffect(() => {
+    onCambio?.(plano);
+  }, [plano, onCambio]);
+  useEffect(() => {
+    onSeleccion?.(sel);
+  }, [sel, onSeleccion]);
 
   const cambiar = useCallback((f: (p: Plano) => Plano, registrar = true) => {
     setPlano((p) => {
@@ -111,7 +142,7 @@ export function EditorPlano({ inicial, sitioId, pro, onGuardado }: { inicial: Pl
   const W = caja.maxX - caja.minX;
   const H = caja.maxY - caja.minY;
   // px por metro: llena el ancho disponible; con planos grandes, mínimo legible y scroll horizontal.
-  const PX = Math.max(18, Math.min(44, Math.floor(anchoLienzo / W)));
+  const PX = Math.max(compacto ? 9 : 18, Math.min(44, Math.floor(anchoLienzo / W)));
   // y del plano crece hacia arriba (norte); en SVG hacia abajo.
   const sx = (x: number) => (x - caja.minX) * PX;
   const sy = (y: number) => (caja.maxY - y) * PX;
@@ -170,6 +201,7 @@ export function EditorPlano({ inicial, sitioId, pro, onGuardado }: { inicial: Pl
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      if (!activo) return;
       const t = e.target as HTMLElement;
       if (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA") return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
@@ -214,32 +246,34 @@ export function EditorPlano({ inicial, sitioId, pro, onGuardado }: { inicial: Pl
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className={cn("flex flex-col", compacto ? "gap-3" : "gap-4")}>
       <div className="flex flex-wrap items-center gap-2">
-        <Segmented
-          etiqueta="Vista"
-          valor={vista}
-          onChange={setVista}
-          opciones={[
-            { valor: "cenital", texto: "Cenital" },
-            { valor: "maqueta", texto: "Maqueta" },
-          ]}
-        />
+        {!compacto && (
+          <Segmented
+            etiqueta="Vista"
+            valor={vista}
+            onChange={setVista}
+            opciones={[
+              { valor: "cenital", texto: "Cenital" },
+              { valor: "maqueta", texto: "Maqueta" },
+            ]}
+          />
+        )}
         {plano.pisos.length > 1 && (
           <Segmented etiqueta="Piso" valor={piso} onChange={setPiso} opciones={plano.pisos.map((p) => ({ valor: p.id, texto: p.nombre }))} />
         )}
-        <div className="ml-auto flex flex-wrap gap-2">
-          <Button variant="ghost" size="icon" aria-label="Deshacer" onClick={deshacer} disabled={!hist.atras.length}>
+        <div className={cn("flex flex-wrap items-center gap-1.5", !compacto && "ml-auto gap-2")}>
+          <Button variant="ghost" size={compacto ? "icon-sm" : "icon"} aria-label="Deshacer" onClick={deshacer} disabled={!hist.atras.length}>
             <Undo2 aria-hidden />
           </Button>
-          <Button variant="ghost" size="icon" aria-label="Rehacer" onClick={rehacer} disabled={!hist.adelante.length}>
+          <Button variant="ghost" size={compacto ? "icon-sm" : "icon"} aria-label="Rehacer" onClick={rehacer} disabled={!hist.adelante.length}>
             <Redo2 aria-hidden />
           </Button>
-          <Button variant="secondary" onClick={() => setPlant(true)}>
-            <LayoutTemplate aria-hidden /> Usar plantilla
+          <Button variant="secondary" size={compacto ? "sm" : "md"} onClick={() => setPlant(true)}>
+            <LayoutTemplate aria-hidden /> {compacto ? "Plantilla" : "Usar plantilla"}
           </Button>
-          <Button onClick={guardar} loading={guardando} disabled={!sucio}>
-            <Save aria-hidden /> Guardar plano
+          <Button size={compacto ? "sm" : "md"} onClick={guardar} loading={guardando} disabled={!sucio}>
+            <Save aria-hidden /> Guardar{compacto ? "" : " plano"}
           </Button>
         </div>
       </div>
@@ -248,6 +282,23 @@ export function EditorPlano({ inicial, sitioId, pro, onGuardado }: { inicial: Pl
           No pudimos guardar: {errores}
         </p>
       )}
+      {compacto ? (
+        <Menu>
+          <MenuDisparador asChild>
+            <Button variant="secondary" size="sm" className="self-start">
+              <Plus aria-hidden /> Agregar zona
+            </Button>
+          </MenuDisparador>
+          <MenuContenido align="start" className="w-56">
+            {TIPOS.map((t) => (
+              <MenuItem key={t.tipo} onSelect={() => agregar(t.tipo)}>
+                <span aria-hidden className="size-4 shrink-0 rounded-full border border-border-strong" style={{ background: `var(${t.token})` }} />
+                {t.nombre}
+              </MenuItem>
+            ))}
+          </MenuContenido>
+        </Menu>
+      ) : (
       <section aria-label="Agregar zona" className="flex flex-wrap items-center gap-2">
         <p className="mr-1 text-small font-medium text-muted">Agregar</p>
         {TIPOS.map((t) => (
@@ -262,9 +313,12 @@ export function EditorPlano({ inicial, sitioId, pro, onGuardado }: { inicial: Pl
           </button>
         ))}
       </section>
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
-
-        <div ref={lienzo} className="relative min-h-[480px] overflow-auto rounded-xl border border-border bg-bg shadow-1">
+      )}
+      <div className={cn("grid grid-cols-1 gap-4", !compacto && "xl:grid-cols-[minmax(0,1fr)_280px]")}>
+        <div
+          ref={lienzo}
+          className={cn("relative overflow-auto rounded-xl border border-border", compacto ? "min-h-[220px] bg-campo" : "vidrio min-h-[480px] bg-bg shadow-1")}
+        >
           {vista === "maqueta" ? (
             <Gemelo plano={plano} personas={[]} alertas={[]} modo="2.5d" etiqueta="Vista previa del plano en maqueta" className="absolute inset-0" />
           ) : (
@@ -338,7 +392,7 @@ export function EditorPlano({ inicial, sitioId, pro, onGuardado }: { inicial: Pl
           )}
         </div>
 
-        <aside className="rounded-xl border border-border bg-bg p-4 shadow-1" aria-label="Propiedades">
+        <aside className={cn("rounded-xl border border-border p-4", compacto ? "bg-surface" : "vidrio bg-bg shadow-1")} aria-label="Propiedades">
           {zSel ? (
             <div className="flex flex-col gap-3">
               <p className="text-caption font-medium text-muted">Zona seleccionada · {zSel.id}</p>

@@ -1,8 +1,10 @@
 /**
  * Maqueta isométrica de una residencia para piezas de marca (OG, portadas). SVG puro, sin three.js:
  * proyección isométrica 30°, tres tonos por volumen y orden de pintado de atrás hacia adelante.
- * Ver docs/marca/FILOSOFIA_VISUAL.md ("Brasa Quieta").
+ * Recoloreada para "Vidrio de bosque" (D-036): los tonos salen de los tokens --gemelo-* y --zona-*.
  */
+
+import { BOCA_D, CASA_D } from "@/components/marca/marca";
 
 type Zona = { id: string; x: number; y: number; w: number; h: number; color: string };
 
@@ -102,10 +104,16 @@ export function Maqueta({ escala = 22, ox = 0, oy = 0 }: { escala?: number; ox?:
           </g>
         );
       })}
-      {/* la brasa: una llama mínima, la única fuente de calor de la lámina */}
-      <g transform={`translate(${brasa[0]} ${brasa[1] - 0.23 * escala}) scale(${escala / 14})`}>
-        <path d="M0 0C-5.2-1.6-6.4-6.6-3.4-11.2-2.2-8.6-.6-7.8 0-7.6c-.4-3.4 1-6.6 3.6-9 .4 4 2.8 5.8 2.8 10C6.4-2.6 3.8-.4 0 0Z" fill="var(--accent-500)" />
-        <path d="M0-1.6c-1.9-.5-2.5-2.6-1.3-4.4.5 1 1.1 1.3 1.4 1.4.1-1.4.6-2.6 1.6-3.5.2 1.6 1.1 2.4 1.1 3.9 0 1.5-1.1 2.5-2.8 2.6Z" fill="var(--accent-100)" />
+      {/* la casa que conversa: el símbolo flota sobre el hall, la única fuente de luz de la lámina */}
+      <g transform={`translate(${brasa[0] - 0.95 * escala} ${brasa[1] - 2.55 * escala}) scale(${(1.9 * escala) / 372})`}>
+        <g transform="translate(-70 -80)">
+          <path d={CASA_D} fill="var(--marca-cuerpo)" stroke="var(--marca-tinta)" strokeWidth={12} strokeLinejoin="round" />
+          <ellipse cx={216} cy={290} rx={13} ry={22} fill="var(--marca-tinta)" />
+          <ellipse cx={296} cy={290} rx={13} ry={22} fill="var(--marca-tinta)" />
+          <circle cx={182} cy={334} r={19} fill="var(--marca-mejilla)" />
+          <circle cx={330} cy={334} r={19} fill="var(--marca-mejilla)" />
+          <path d={BOCA_D} fill="var(--marca-boca)" stroke="var(--marca-tinta)" strokeWidth={7} strokeLinejoin="round" />
+        </g>
       </g>
       {/* árboles de arcilla */}
       {ARBOLES.map(([x, y, r], i) => {

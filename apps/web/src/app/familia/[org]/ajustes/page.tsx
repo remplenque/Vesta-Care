@@ -1,5 +1,5 @@
 "use client";
-import { ArrowRightLeft, ChevronRight, CreditCard, LogOut, ShieldCheck, Users } from "lucide-react";
+import { ArrowRightLeft, ChevronRight, CreditCard, LogOut, Monitor, Moon, ShieldCheck, Sun, Users } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -8,7 +8,9 @@ import { avisar } from "@/lib/avisos";
 import { ROL_TEXTO } from "@/lib/formato";
 import { useSesion } from "@/lib/sesion";
 import { useVivo } from "@/lib/vivo";
+import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
+import { elegirTema, usePreferenciaTema, type PreferenciaTema } from "@/lib/tema";
 
 function Fila({ href, icono: I, titulo, texto }: { href: string; icono: typeof Users; titulo: string; texto: string }) {
   return (
@@ -34,6 +36,7 @@ export default function Ajustes() {
   const rol = useVivo((s) => s.rol);
   const vinculado = rol === "familiar_vinculado";
   const [ocupado, setOcupado] = useState<string | null>(null);
+  const pref = usePreferenciaTema();
   const cambiar = async (pid: string, campo: "recibe_criticas" | "conexion_familia_activa", valor: boolean) => {
     setOcupado(pid + campo);
     try {
@@ -57,7 +60,7 @@ export default function Ajustes() {
         )}
       </header>
       {vinculado ? (
-        <section aria-labelledby="vin-t" className="rounded-xl border border-border bg-bg shadow-1">
+        <section aria-labelledby="vin-t" className="vidrio rounded-xl border border-border bg-bg shadow-1">
           <h2 id="vin-t" className="border-b border-border px-4 py-3 text-h3 font-semibold">
             Conexión Familia
           </h2>
@@ -90,7 +93,7 @@ export default function Ajustes() {
           </ul>
         </section>
       ) : (
-        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-bg shadow-1">
+        <ul className="vidrio divide-y divide-border overflow-hidden rounded-xl border border-border bg-bg shadow-1">
           <Fila href={`/familia/${org}/circulo`} icono={Users} titulo="Círculo de cuidado" texto="Quién recibe las alertas" />
           <Fila href={`/familia/${org}/consentimiento`} icono={ShieldCheck} titulo="Consentimiento" texto="Qué se comparte y con quién" />
           <Fila href={`/familia/${org}/planes`} icono={CreditCard} titulo="Plan" texto="Gratis o Familia Plus" />
@@ -99,6 +102,24 @@ export default function Ajustes() {
           )}
         </ul>
       )}
+      <section aria-labelledby="apariencia-t" className="vidrio flex flex-col gap-3 rounded-xl border border-border bg-bg p-4 shadow-1">
+        <div>
+          <h2 id="apariencia-t" className="text-h3 font-semibold">
+            Apariencia
+          </h2>
+          <p className="text-small text-muted">El modo oscuro cansa menos la vista de noche.</p>
+        </div>
+        <Segmented<PreferenciaTema>
+          etiqueta="Apariencia"
+          valor={pref}
+          onChange={elegirTema}
+          opciones={[
+            { valor: "claro", texto: <span className="inline-flex items-center gap-1.5"><Sun aria-hidden className="size-4" /> Claro</span> },
+            { valor: "oscuro", texto: <span className="inline-flex items-center gap-1.5"><Moon aria-hidden className="size-4" /> Oscuro</span> },
+            { valor: "sistema", texto: <span className="inline-flex items-center gap-1.5"><Monitor aria-hidden className="size-4" /> Sistema</span> },
+          ]}
+        />
+      </section>
       <button
         onClick={() => {
           salir();

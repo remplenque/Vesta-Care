@@ -14,6 +14,13 @@ export function useTituloDocumento() {
   const urgentes = useVivo((s) => Object.values(s.alertas).filter((a) => a.severidad === "critica" && a.estado === "abierta").length);
   useEffect(() => {
     document.title = urgentes ? `(${urgentes}) Vesta Care` : "Vesta Care";
+    // Luz ambiente (D-038): con una urgente abierta, la aurora de fondo se entibia. Es un refuerzo, nunca la única señal.
+    const html = document.documentElement;
+    if (urgentes) html.dataset.ambiente = "alerta";
+    else delete html.dataset.ambiente;
+    return () => {
+      delete html.dataset.ambiente;
+    };
   }, [urgentes]);
   return urgentes;
 }
@@ -49,7 +56,7 @@ export function Guardia({ slug, children }: { slug: string; children: ReactNode 
     return (
       <main className="grid min-h-dvh place-items-center" aria-busy="true">
         <div className="flex flex-col items-center gap-3 text-muted">
-          <Isotipo className="size-10 animate-respira" />
+          <Isotipo className="size-14" vivo />
           <p className="text-small">Cargando…</p>
         </div>
       </main>

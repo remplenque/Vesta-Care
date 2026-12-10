@@ -10,6 +10,7 @@ import { FUENTE, fecha, hora, num } from "@/lib/formato";
 import { refrescarReloj } from "@/lib/reloj";
 import type { Escenario, EstadoSim, Fuente } from "@/lib/tipos";
 import { Logotipo } from "@/components/marca/marca";
+import { TemaBoton } from "@/components/shell/tema-boton";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -33,8 +34,8 @@ const VISTA: Record<string, { como: string; nombre: string; ir: string }> = {
 };
 const EXTRA: Record<string, { como: string; nombre: string; ir: string }[]> = {
   S02: [{ como: "claudia@familia.demo", nombre: "Claudia (familia vinculada)", ir: "/familia/los-aromos/hoy" }],
-  S06: [{ como: "paula@losaromos.demo", nombre: "Paula · consentimientos", ir: "/eleam/los-aromos/consentimientos" }],
-  S10: [{ como: "paula@losaromos.demo", nombre: "Paula · traslados", ir: "/eleam/los-aromos/traslados" }],
+  S06: [{ como: "paula@losaromos.demo", nombre: "Paula · consentimientos", ir: "/eleam/los-aromos/registro?ver=consentimientos" }],
+  S10: [{ como: "paula@losaromos.demo", nombre: "Paula · traslados", ir: "/eleam/los-aromos/registro?ver=traslados" }],
 };
 const VELOCIDADES = [1, 10, 60, 360] as const;
 const enlace = (v: { como: string; ir: string }) => `/entrar?como=${encodeURIComponent(v.como)}&ir=${encodeURIComponent(v.ir)}`;
@@ -124,12 +125,13 @@ export default function Simulador() {
             <span aria-hidden className={cn("size-2 rounded-full", conectado ? "animate-respira bg-ok-dot" : "bg-border-strong")} />
             {conectado ? "Conectado a la API" : "Conectando…"}
           </span>
+          <TemaBoton />
         </div>
       </header>
 
-      <main id="contenido" className="mx-auto grid max-w-[1400px] gap-6 p-4 sm:p-6 xl:grid-cols-[minmax(0,1fr)_460px]">
+      <main id="contenido" className="mx-auto grid grid-cols-1 max-w-[1400px] gap-6 p-4 sm:p-6 xl:grid-cols-[minmax(0,1fr)_460px]">
         <div className="flex min-w-0 flex-col gap-6">
-          <section aria-labelledby="reloj-t" className="flex flex-wrap items-center gap-6 rounded-xl border border-border bg-bg p-5 shadow-1">
+          <section aria-labelledby="reloj-t" className="vidrio flex flex-wrap items-center gap-6 rounded-xl border border-border bg-bg p-5 shadow-1">
             <div className="min-w-[200px]">
               <h1 id="reloj-t" className="flex items-center gap-2 text-small text-muted">
                 <Timer aria-hidden className="size-4" /> Hora virtual · America/Santiago
@@ -166,7 +168,7 @@ export default function Simulador() {
           {activo && (
             <section aria-live="polite" className="animate-entra rounded-xl border border-accent-300 bg-accent-50 p-5">
               <div className="flex flex-wrap items-center gap-3">
-                <span className="rounded-md bg-accent-600 px-2 py-0.5 font-mono text-caption font-semibold text-white">{activo.id}</span>
+                <span className="rounded-md bg-accent-500 px-2 py-0.5 font-mono text-caption font-semibold text-on-accent">{activo.id}</span>
                 <h2 className="text-h3 font-semibold">{activo.nombre}</h2>
                 <Button size="sm" variant="ghost" className="ml-auto" loading={ocupado === "detener"} onClick={() => accion("detener", "sim/escenarios/detener", undefined, "Escenario detenido.")}>
                   <Square aria-hidden /> Detener
@@ -190,13 +192,13 @@ export default function Simulador() {
             <h2 id="esc-t" className="mb-3 text-h3 font-semibold">
               Escenarios
             </h2>
-            <ul className="grid gap-3 md:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {escenarios.map((e) => {
                 const slug = e.org.replace(/^org-/, "");
                 const vistas = [VISTA[slug], ...(EXTRA[e.id] ?? [])].filter(Boolean);
                 const corriendo = activo?.id === e.id;
                 return (
-                  <li key={e.id} className={cn("flex flex-col gap-3 rounded-xl border bg-bg p-4 shadow-1", corriendo ? "border-accent-300" : "border-border")}>
+                  <li key={e.id} className={cn("vidrio flex flex-col gap-3 rounded-xl border bg-bg p-4 shadow-1", corriendo ? "border-accent-300" : "border-border")}>
                     <div className="flex items-start gap-3">
                       <span className="rounded-md bg-surface-2 px-2 py-0.5 font-mono text-caption font-semibold text-accent-700">{e.id}</span>
                       <div className="min-w-0 flex-1">
@@ -218,7 +220,7 @@ export default function Simulador() {
                       </ol>
                     )}
                     <div className="mt-auto flex flex-wrap items-center gap-2">
-                      <Button size="sm" loading={ocupado === e.id} disabled={corriendo} onClick={() => accion(e.id, `sim/escenarios/${e.id}/iniciar`, undefined, `${e.id} iniciado. Ábrelo en otra pestaña para mirarlo.`)}>
+                      <Button size="sm" variant="secondary" loading={ocupado === e.id} disabled={corriendo} onClick={() => accion(e.id, `sim/escenarios/${e.id}/iniciar`, undefined, `${e.id} iniciado. Ábrelo en otra pestaña para mirarlo.`)}>
                         <Play aria-hidden /> {corriendo ? "En curso" : "Iniciar"}
                       </Button>
                       {vistas.map((v) => (
@@ -235,7 +237,7 @@ export default function Simulador() {
         </div>
 
         <aside className="flex min-w-0 flex-col gap-6 xl:sticky xl:top-22 xl:max-h-[calc(100dvh-6rem)]">
-          <section aria-labelledby="lat-t" className="rounded-xl border border-border bg-bg p-4 shadow-1">
+          <section aria-labelledby="lat-t" className="vidrio rounded-xl border border-border bg-bg p-4 shadow-1">
             <h2 id="lat-t" className="mb-1 text-h3 font-semibold">
               Latencia por fuente
             </h2>
@@ -261,7 +263,7 @@ export default function Simulador() {
               </tbody>
             </table>
           </section>
-          <section aria-labelledby="log-t" className="flex min-h-[420px] flex-1 flex-col overflow-hidden rounded-xl border border-border bg-[var(--text)] text-[var(--bg)] shadow-2">
+          <section aria-labelledby="log-t" className="flex min-h-[420px] flex-1 flex-col overflow-hidden rounded-xl border border-border bg-[var(--terminal)] text-white shadow-2">
             <div className="flex flex-wrap items-center gap-2 border-b border-white/10 px-4 py-3">
               <h2 id="log-t" className="mr-auto font-mono text-small font-semibold">
                 payloads crudos
