@@ -1,36 +1,90 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Vesta Care · Web
 
-## Getting Started
+Next.js 16 (App Router) + React 19 + Tailwind 4 + TanStack Query + zustand, con three.js / React Three Fiber para el
+gemelo. Contiene las dos experiencias (ELEAM y Familia), el panel del simulador y los explicadores. No tiene lógica de
+negocio crítica: permisos, reglas y filtrado por rol viven en la API.
 
-First, run the development server:
+> Esta versión de Next.js cambia APIs respecto de versiones anteriores. Antes de tocar código de Next, lee la guía en
+> `node_modules/next/dist/docs/` (ver `AGENTS.md`). Para cualquier cambio de interfaz, sigue
+> `.claude/skills/vesta-ui/` en la raíz.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm dev            # :3000 (necesita la API en :8000; desde la raíz, `make dev` levanta todo)
+pnpm test           # Vitest: formato es-CL, geometría y entorno del gemelo, contraste de tokens
+pnpm typecheck      # tsc --noEmit
+pnpm lint           # ESLint (incluye reglas del React Compiler)
+pnpm e2e            # Playwright: escenarios S01–S11 + accesibilidad (levanta API y web)
+pnpm capturas       # capturas 1440/390 de cada ruta → docs/capturas
+pnpm capturas:escenarios
+pnpm rendimiento    # tiempo por cuadro del gemelo con N residentes
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Rutas
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Ruta | Quién | Qué es |
+|---|---|---|
+| `/` | todos | Entrada a la demo: elegir con quién entrar |
+| `/entrar?como=&ir=` | todos | Atajo: entra con un usuario demo y abre una ruta (D-022) |
+| `/eleam/[org]/turno` | dirección, cuidadoras | Gemelo 2.5D/3D en vivo, cola de alertas y editor de plano en el panel derecho |
+| `/eleam/[org]/residentes` (`/[id]`) | dirección, cuidadoras | Lista y ficha con signos, tendencias y línea de tiempo |
+| `/eleam/[org]/dispositivos` | dirección, cuidadoras | Relojes, batería, última señal y qué mide cada fuente |
+| `/eleam/[org]/registro` | dirección | Bitácora, traslados y consentimientos en pestañas (D-042) |
+| `/eleam/[org]/perfil` | todos | Cuenta, apariencia y plan (D-043) |
+| `/familia/[org]/hoy` | familia | Cómo está hoy, dónde está, alertas recientes |
+| `/familia/[org]/persona/[id]` | familia | Ficha con tendencias |
+| `/familia/[org]/alertas`, `circulo`, `consentimiento`, `ajustes`, `planes`, `trasladar` | familia | Lo demás del modo Familia |
+| `/demo/simulador` | demo | Hora virtual, escenarios, payloads crudos y latencias |
+| `/explica` (`/[slug]`) | todos | Explicadores interactivos (HTML en `public/explicadores`) |
+| `/_sistema` | equipo | Catálogo vivo del sistema de diseño (D-023) |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Las rutas antiguas (`bitacora`, `traslados`, `consentimientos`, `planes`, `plano` en ELEAM) redirigen a su lugar nuevo
+y conservan los parámetros.
 
-## Learn More
+## Cómo habla con la API
 
-To learn more about Next.js, take a look at the following resources:
+| | Local | En Vercel |
+|---|---|---|
+| REST | `/api/*` e `/ingest/*` pasan por los rewrites de `next.config.ts` a `API_URL` (`http://127.0.0.1:8000`) | Mismo origen: Vercel manda `/api`, `/ws`, `/sim`, `/ingest` y `/health` al servicio API |
+| WebSocket | `ws://<host>:8000` cuando la web corre en `:3000` | `wss://` al mismo origen |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+`NEXT_PUBLIC_WS_URL` fuerza otra URL de WebSocket si hace falta.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- `lib/api.ts`: cliente HTTP; el token de sesión vive en `localStorage`.
+- `lib/socket.ts`: un WebSocket por organización con reconexión exponencial. Los códigos 4401/4403/4404 significan
+  "sin acceso" y no se reintentan. El código **4000** es la renovación que pide la API antes del límite de la
+  plataforma: se reabre al instante sin mostrar "reconectando".
+- `lib/vivo.ts`: estado en vivo de la organización (snapshot inicial + mensajes del WebSocket, agrupados por cuadro,
+  D-030). Ante `recargar` vuelve a pedir el snapshot.
+- `lib/consultas.ts`: historial y fichas con TanStack Query; lo vivo viene del store, no de estas consultas.
+- `lib/reloj.ts`: la hora que se muestra es siempre la del reloj virtual de la API, sincronizada cada pocos segundos y
+  extrapolada en el cliente.
 
-## Deploy on Vercel
+## Estructura
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```
+src/
+  app/                   rutas (ver arriba)
+  components/
+    ui/                  primitivas sobre tokens (botón, campo, tarjeta, diálogo, menú, segmentado, interruptor, tooltip)
+    vesta/               piezas del producto: alertas, tira de residentes, consentimiento, timeline, tendencias
+    gemelo/              gemelo 2.5D/3D: geometría, entorno determinista (pasto, árboles, muebles), texturas
+    graficos/            gráficos SVG propios con eje de tiempo real (D-020)
+    plano/               editor de plano SVG 2D
+    familia/             vistas del modo Familia
+    shell/               barra superior ELEAM, shell Familia, notificaciones, tema
+  lib/                   API, WebSocket, estado en vivo, reloj, formato es-CL, tema
+e2e/                     Playwright: un test por escenario + accesibilidad
+scripts/                 capturas, rendimiento, marca y explicadores
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Diseño
+
+- **Tokens** en `src/app/globals.css`; sin colores sueltos (las excepciones están en D-025).
+- **Temas:** oscuro de vidrio con aurora quieta y claro "vidrio de día" (D-036, D-040). La preferencia se guarda en
+  `localStorage` (`vesta-tema`) y un script en `<head>` la aplica antes de pintar.
+- **Gemelo:** marcadores instanciados y etiquetas en una capa DOM proyectada (D-018): con 60 residentes se mantiene en
+  ~60 cuadros/s en una GPU integrada. three.js va en un chunk diferido.
+- **Accesibilidad:** axe AA, teclado, `aria-live` para alertas, áreas táctiles de 44 px en pantallas chicas (D-027).
+- **Voz:** español de Chile, tú, frases cortas, sin jerga clínica ni técnica.
+
+El handoff completo está en `docs/DISENO_SISTEMA.md`.
