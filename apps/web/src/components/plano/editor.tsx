@@ -1,7 +1,7 @@
 "use client";
 import { Bed, Box, LayoutTemplate, Plus, Redo2, Save, Trash2, Undo2 } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from "react";
 import { api } from "@/lib/api";
 import { avisar } from "@/lib/avisos";
 import { cn } from "@/lib/cn";
@@ -28,7 +28,7 @@ export const TIPOS: { tipo: Zona["tipo"]; nombre: string; token: string; w: numb
 ];
 const META = Object.fromEntries(TIPOS.map((t) => [t.tipo, t]));
 
-type Arrastre = { id: string; modo: "mover" | "redim"; x0: number; y0: number; z0: Zona } | null;
+type Arrastre = { id: string; modo: "mover" | "redim"; x0: number; y0: number; z0: Zona; movio: boolean } | null;
 
 /** Plantilla (spec 10.3): pasillo central con N habitaciones a cada lado + hall y áreas comunes. */
 export function plantilla(n: number, piso = "P1"): Plano {
@@ -102,35 +102,23 @@ export function EditorPlano({
     onSeleccion?.(sel);
   }, [sel, onSeleccion]);
 
-  const cambiar = useCallback((f: (p: Plano) => Plano, registrar = true) => {
-    setPlano((p) => {
-      const n = f(p);
-      if (registrar) setHist((h) => ({ atras: [...h.atras.slice(-40), p], adelante: [] }));
-      return n;
-    });
-  }, []);
-  const deshacer = useCallback(() => {
-    setHist((h) => {
-      if (!h.atras.length) return h;
-      const prev = h.atras[h.atras.length - 1];
-      setPlano((act) => {
-        h.adelante.push(act);
-        return prev;
-      });
-      return { atras: h.atras.slice(0, -1), adelante: h.adelante };
-    });
-  }, []);
-  const rehacer = useCallback(() => {
-    setHist((h) => {
-      if (!h.adelante.length) return h;
-      const sig = h.adelante[h.adelante.length - 1];
-      setPlano((act) => {
-        h.atras.push(act);
-        return sig;
-      });
-      return { atras: h.atras, adelante: h.adelante.slice(0, -1) };
-    });
-  }, []);
+  const recordar = () => setHist((h) => ({ atras: [...h.atras.slice(-40), plano], adelante: [] }));
+  const cambiar = (f: (p: Plano) => Plano, registrar = true) => {
+    if (registrar) recordar();
+    setPlano(f);
+  };
+  const deshacer = () => {
+    const prev = hist.atras.at(-1);
+    if (!prev) return;
+    setHist({ atras: hist.atras.slice(0, -1), adelante: [...hist.adelante, plano] });
+    setPlano(prev);
+  };
+  const rehacer = () => {
+    const sig = hist.adelante.at(-1);
+    if (!sig) return;
+    setHist({ atras: [...hist.atras, plano], adelante: hist.adelante.slice(0, -1) });
+    setPlano(sig);
+  };
 
   const zonas = plano.zonas.filter((z) => z.piso === piso);
   const zSel = plano.zonas.find((z) => z.id === sel) ?? null;
@@ -182,14 +170,18 @@ export function EditorPlano({
     (e.target as Element).setPointerCapture(e.pointerId);
     const m = metros(e);
     setSel(z.id);
-    setArr({ id: z.id, modo, x0: m.x, y0: m.y, z0: z });
-    setHist((h) => ({ atras: [...h.atras.slice(-40), plano], adelante: [] }));
+    setArr({ id: z.id, modo, x0: m.x, y0: m.y, z0: z, movio: false });
   };
   const mover = (e: RPE) => {
     if (!arr) return;
     const m = metros(e);
     const dx = Math.round(m.x - arr.x0);
     const dy = -Math.round(m.y - arr.y0);
+    if (!arr.movio) {
+      if (!dx && !dy) return; // un clic para seleccionar no es un cambio que deshacer
+      recordar();
+      setArr({ ...arr, movio: true });
+    }
     if (arr.modo === "mover") actualizar(arr.id, { x: arr.z0.x + dx, y: arr.z0.y + dy }, false);
     else {
       // handle en la esquina inferior derecha: ancho crece a la derecha, alto crece hacia el sur

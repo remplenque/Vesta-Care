@@ -66,6 +66,7 @@ class ResultadoIngesta(BaseModel):
     duplicados: int = 0
     rechazados_consentimiento: int = 0
     dispositivo_desconocido: int = 0
+    descartados: int = 0  # valor imposible o fecha futura
     alertas: list[str] = Field(default_factory=list)
 
 

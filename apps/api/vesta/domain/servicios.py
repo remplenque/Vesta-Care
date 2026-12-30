@@ -29,6 +29,13 @@ from .models import (
 VERSION_TEXTO = "v2026.1"
 
 
+async def ultimo_representante(s: AsyncSession, pid: uuid.UUID) -> dict | None:
+    """Quién representa a la persona según la última versión, aunque esté revocada (para poder volver a otorgar)."""
+    c = (await s.execute(select(Consentimiento).where(Consentimiento.persona_id == pid)
+                         .order_by(Consentimiento.version.desc()).limit(1))).scalar_one_or_none()
+    return c.representante if c else None
+
+
 async def consentimiento_vigente(s: AsyncSession, pid: uuid.UUID) -> Consentimiento | None:
     q = select(Consentimiento).where(Consentimiento.persona_id == pid, Consentimiento.reemplazado_en.is_(None),
                                      Consentimiento.revocado_en.is_(None))
@@ -120,14 +127,42 @@ async def solicitar_traslado(s: AsyncSession, pid: uuid.UUID, destino: Organizac
     return tr
 
 
-async def aceptar_traslado(s: AsyncSession, tr: Traslado, director_id: uuid.UUID, nombre: str,
-                           habitacion: str | None, cama: str | None, reconfirmar: bool) -> PersonaMayor:
+async def _exigir_pendiente(s: AsyncSession, tr: Traslado) -> None:
+    await s.refresh(tr)  # se leyó antes del candado: pudo responderla otra persona
     if tr.estado != "pendiente":
         raise HTTPException(409, "Otra persona ya respondió esta solicitud de traslado.")
+
+
+def camas_libres(org_id: uuid.UUID) -> list[dict]:
+    ocupadas = {(p.habitacion, p.cama) for p in vivo.personas_de(org_id)}
+    return [{"habitacion": z["id"], "nombre": z["nombre"], "cama": c}
+            for z in (vivo.orgs[org_id].plano or {}).get("zonas", []) for c in z.get("camas") or []
+            if (z["id"], c) not in ocupadas]
+
+
+async def rechazar_traslado(s: AsyncSession, tr: Traslado, usuario_id: uuid.UUID, nombre: str) -> None:
+    await _exigir_pendiente(s, tr)
+    t = ahora()
+    tr.estado, tr.resuelto_en, tr.resuelto_por = "rechazado", t, usuario_id
+    s.add(Auditoria(ts=t, actor=str(usuario_id), actor_nombre=nombre, accion="trasladar_rechazo", persona_id=tr.persona_id,
+                    organizacion_id=tr.org_destino_id, detalle={"traslado_id": str(tr.id)}))
+    p, destino = await s.get(PersonaMayor, tr.persona_id), await s.get(Organizacion, tr.org_destino_id)
+    assert p is not None and destino is not None
+    await notificar(s, tr.iniciado_por, None, "traslado", f"{destino.nombre} no aceptó el ingreso de {p.nombres}",
+                    "Todo sigue igual en casa. Puedes conversarlo con la residencia o pedir otro traslado.")
+    await s.flush()
+    vivo.encolar(tr.org_destino_id, {"t": "traslado", "accion": "rechazado", "traslado_id": str(tr.id)})
+
+
+async def aceptar_traslado(s: AsyncSession, tr: Traslado, director_id: uuid.UUID, nombre: str,
+                           habitacion: str | None, cama: str | None, reconfirmar: bool) -> PersonaMayor:
+    await _exigir_pendiente(s, tr)
     p = await s.get(PersonaMayor, tr.persona_id)
     destino = await s.get(Organizacion, tr.org_destino_id)
     assert p is not None and destino is not None
     sitio = (await s.execute(select(Sitio).where(Sitio.organizacion_id == destino.id))).scalar_one()
+    if (habitacion or cama) and (habitacion, cama) not in {(b["habitacion"], b["cama"]) for b in camas_libres(destino.id)}:
+        raise HTTPException(409, "Esa cama no existe o ya está ocupada. Elige otra de la lista.")
     t = ahora()
     origen_id = p.organizacion_id
     hist = [dict(h) for h in (p.historial_organizaciones or [])]

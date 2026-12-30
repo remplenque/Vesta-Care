@@ -26,6 +26,10 @@ ALCANCE_POR_TIPO: dict[str, str] = {
     "actividad": "actividad",
     "dispositivo": "alertas",  # lo necesita la operación
 }
+# Fuera de esto no es una lectura rara: es un error del reloj (0 lpm = "sin lectura", 999, −40 %…). Se descarta.
+RANGOS_POSIBLES: dict[str, tuple[float, float]] = {
+    "fc": (20, 260), "spo2": (30, 100), "bateria": (0, 100), "pasos": (0, 100_000), "sueno_min": (0, 24 * 60),
+}
 UNIDADES: dict[str, str] = {"fc": "bpm", "spo2": "%", "pasos": "pasos", "sueno_min": "min", "bateria": "%"}
 
 

@@ -5,11 +5,31 @@ No decide alertas. Todo lo que hace es determinista dado el estado en vivo de la
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from vesta_sim import geo
 
-from ..domain.catalogo import UNIDADES
+from ..core.tiempo import reloj
+from ..domain.catalogo import RANGOS_POSIBLES, UNIDADES
 from ..domain.schemas import EventoCrudoNormalizable
 from ..live.estado import OrgInfo, PersonaVivo
+
+
+def limpiar(ev: EventoCrudoNormalizable) -> bool:
+    """Falso si la lectura es imposible y hay que descartarla. Un SOS o una caída nunca se descartan: se corrigen."""
+    if ev.lat is not None or ev.lon is not None:
+        ok = ev.lat is not None and ev.lon is not None and abs(ev.lat) <= 90 and abs(ev.lon) <= 180
+        if not ok:
+            ev.lat = ev.lon = ev.precision_m = None
+            if ev.tipo == "ubicacion" and not ev.beacon:
+                return False
+    # Tolera el desfase normal entre relojes (5 min; con la demo acelerada, en tiempo virtual).
+    if ev.ts > ev.recibido_en + timedelta(minutes=5) * max(1, reloj().velocidad):
+        if ev.tipo != "alerta":
+            return False
+        ev.ts = ev.recibido_en
+    rango = RANGOS_POSIBLES.get(ev.subtipo)
+    return ev.valor is None or rango is None or rango[0] <= ev.valor <= rango[1]
 
 
 def zona_para(org: OrgInfo, p: PersonaVivo, ev: EventoCrudoNormalizable) -> tuple[str | None, bool | None]:
@@ -36,17 +56,21 @@ def normalizar(org: OrgInfo, p: PersonaVivo,
                ev: EventoCrudoNormalizable) -> list[tuple[EventoCrudoNormalizable, str | None, bool | None]]:
     """Unidades, zona y, si cruza la geocerca, un evento derivado `entra_geocerca` / `sale_geocerca`.
 
-    Devuelve tuplas (evento, zona, dentro_de_la_geocerca).
+    Devuelve tuplas (evento, zona, dentro_de_la_geocerca); ninguna si la lectura es imposible.
     """
     if ev.valor is not None and ev.subtipo in UNIDADES:
         ev.unidad = UNIDADES[ev.subtipo]
-    if ev.subtipo == "spo2" and ev.valor is not None and ev.valor <= 1.0:
+    if ev.subtipo == "spo2" and ev.valor is not None and 0 < ev.valor <= 1.0:
         ev.valor = round(ev.valor * 100, 1)  # fracción → %
+    if not limpiar(ev):
+        return []
     zona, dentro = zona_para(org, p, ev)
     out: list[tuple[EventoCrudoNormalizable, str | None, bool | None]] = [
         (ev, zona if ev.tipo in ("ubicacion", "alerta") else None, dentro)
     ]
-    if dentro is not None and p.en_sitio is not None and dentro != p.en_sitio:
+    # Una posición atrasada no dice que la persona acabe de entrar o salir.
+    atrasada = p.pos_ts is not None and ev.ts < p.pos_ts
+    if not atrasada and dentro is not None and p.en_sitio is not None and dentro != p.en_sitio:
         sub = "entra_geocerca" if dentro else "sale_geocerca"
         derivado = ev.model_copy(update={"tipo": "ubicacion", "subtipo": sub, "id_externo": f"{ev.id_externo}:{sub}",
                                          "valor": None, "unidad": None})

@@ -4,6 +4,7 @@ ventana_fc_sostenida_min: 10        # R05 / R06
 lecturas_spo2_seguidas: 2           # R07
 noche_desde: "22:00"                # R03 / R10
 noche_hasta: "07:00"
+fc_hueco_max_min: 20                # R05 / R06: más que esto sin lecturas y la ventana parte de cero
 fuera_muneca_noche_min: 60          # R10
 inactividad_desde: "09:00"          # R11
 inactividad_hasta: "13:00"

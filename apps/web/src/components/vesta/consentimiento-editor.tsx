@@ -52,7 +52,7 @@ export function ConsentimientoEditor({
   verAuditoria?: boolean;
 }) {
   const qc = useQueryClient();
-  const { data, refetch } = useQuery({
+  const { data, refetch, error: sinAcceso } = useQuery({
     queryKey: ["consent", personaId],
     queryFn: () => api<DatosConsent>(`personas/${personaId}/consentimientos`),
   });
@@ -75,12 +75,14 @@ export function ConsentimientoEditor({
   const [cargado, setCargado] = useState<typeof data>(undefined);
   if (data && data !== cargado) {
     setCargado(data);
-    const v = data.vigente;
+    // Tras revocar todo se parte de quién lo otorgó la última vez, sin ningún dato marcado.
+    const v = data.vigente ?? (data.versiones[0] && { ...data.versiones[0], alcances: [] });
     setOtorga(v?.otorgado_por ?? "persona");
     setRep({ nombre: v?.representante?.nombre ?? "", parentesco: v?.representante?.parentesco ?? "", respaldo_doc: v?.representante?.respaldo_doc ?? "" });
     setAlcances(new Set(v?.alcances ?? []));
   }
 
+  if (!data && sinAcceso) return <p className="vidrio rounded-lg border border-border bg-bg p-4 text-small text-muted">{sinAcceso.message}</p>;
   if (!data) return <div className="h-64 rounded-lg bg-surface" aria-busy="true" />;
   const v = data.vigente;
   const editable = data.puede_editar;

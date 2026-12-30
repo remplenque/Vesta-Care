@@ -76,7 +76,7 @@ export default function Hoy() {
 
       {personas.map((p) =>
         p.bloqueo ? (
-          <PersonaBloqueada key={p.id} p={p} onActivar={() => useSesion.getState().cargar()} />
+          <PersonaBloqueada key={p.id} p={p} slug={org} onActivar={() => useSesion.getState().cargar()} />
         ) : (
           <div key={p.id} className="flex flex-col gap-4">
             <HeroPersona p={p} slug={org} vinculado={vinculado} />

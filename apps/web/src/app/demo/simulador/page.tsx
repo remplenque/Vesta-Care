@@ -19,7 +19,7 @@ interface ItemCrudo {
   fuente: Fuente;
   recibido_en: string;
   payload: unknown;
-  resultado: { recibidos?: number; aceptados?: number; duplicados?: number; rechazados_consentimiento?: number; dispositivo_desconocido?: number; alertas?: string[] };
+  resultado: { recibidos?: number; aceptados?: number; duplicados?: number; rechazados_consentimiento?: number; dispositivo_desconocido?: number; descartados?: number; alertas?: string[] };
   latencia_s: number | null;
 }
 
@@ -286,7 +286,7 @@ export default function Simulador() {
             <ol className="flex-1 overflow-auto px-4 py-2 font-mono text-[12px] leading-5" aria-label="Últimos payloads recibidos">
               {visibles.map((l, i) => {
                 const r = l.resultado ?? {};
-                const rech = (r.rechazados_consentimiento ?? 0) + (r.dispositivo_desconocido ?? 0);
+                const rech = (r.rechazados_consentimiento ?? 0) + (r.dispositivo_desconocido ?? 0) + (r.descartados ?? 0);
                 return (
                   <li key={l.recibido_en + i} className="border-b border-white/5 py-1.5">
                     <span className="text-white/50">{hora(l.recibido_en)}</span> <span className="text-[var(--accent-300)]">{l.fuente}</span>{" "}

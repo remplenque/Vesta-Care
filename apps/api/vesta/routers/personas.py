@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import math
 import uuid
 from collections import defaultdict
 from datetime import datetime, timedelta
 from statistics import mean
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
@@ -21,6 +22,7 @@ from ..core.permisos import (
     acceso_persona,
     es_representante,
     exigir,
+    persona_viva,
     prohibido,
     puede,
 )
@@ -277,29 +279,34 @@ async def resolver(aid: uuid.UUID, body: ResolverIn, ctx: Ctx = Depends(usuario_
 
 @router.get("/personas/{pid}/consentimientos")
 async def consentimientos(pid: uuid.UUID, ctx: Ctx = Depends(usuario_actual), s: AsyncSession = Depends(get_session)) -> dict:
-    p, rol = acceso_persona(ctx, pid)
+    puede_editar = await _puede_consentir(ctx, s, pid)
+    if not puede_editar:
+        acceso_persona(ctx, pid)
     vs = (await s.execute(select(Consentimiento).where(Consentimiento.persona_id == pid)
                           .order_by(Consentimiento.version.desc()))).scalars().all()
     vig = next((c for c in vs if c.revocado_en is None and c.reemplazado_en is None), None)
-    puede_editar = rol in GESTIONA_CONSENTIMIENTO or (rol == ROL_VINCULADO and es_representante(ctx, vig.representante if vig else None))
     return {"persona_id": str(pid), "versiones": [_consent_dict(c) for c in vs], "vigente": _consent_dict(vig) if vig else None,
             "alcances_posibles": list(ALCANCES), "puede_editar": puede_editar}
 
 
-async def _puede_consentir(ctx: Ctx, s: AsyncSession, pid: uuid.UUID) -> None:
-    p, rol = acceso_persona(ctx, pid)
-    if rol in GESTIONA_CONSENTIMIENTO:
-        return
-    vig = await servicios.consentimiento_vigente(s, pid)
-    if rol == ROL_VINCULADO and es_representante(ctx, vig.representante if vig else None):
-        return
-    raise prohibido("Solo la dirección, el cuidador principal o el representante pueden cambiar el consentimiento")
+async def _puede_consentir(ctx: Ctx, s: AsyncSession, pid: uuid.UUID) -> bool:
+    """El representante decide aunque haya retirado todo: si no, no podría volver a otorgar (D-051)."""
+    p = persona_viva(pid)
+    if ctx.roles.get(p.org_id) in GESTIONA_CONSENTIMIENTO:
+        return True
+    return pid in ctx.vinculos and es_representante(ctx, await servicios.ultimo_representante(s, pid))
+
+
+async def _exigir_consentir(ctx: Ctx, s: AsyncSession, pid: uuid.UUID) -> None:
+    if not await _puede_consentir(ctx, s, pid):
+        acceso_persona(ctx, pid)
+        raise prohibido("Solo la dirección, el cuidador principal o el representante pueden cambiar el consentimiento")
 
 
 @router.post("/personas/{pid}/consentimientos")
 async def nuevo_consentimiento(pid: uuid.UUID, body: ConsentimientoIn, ctx: Ctx = Depends(usuario_actual),
                                s: AsyncSession = Depends(get_session)) -> dict:
-    await _puede_consentir(ctx, s, pid)
+    await _exigir_consentir(ctx, s, pid)
     async with candado:
         c = await servicios.nueva_version(s, pid, body.otorgado_por, list(body.alcances), body.representante,
                                           str(ctx.usuario_id), ctx.nombre, body.motivo)
@@ -313,7 +320,7 @@ async def revocar(cid: uuid.UUID, ctx: Ctx = Depends(usuario_actual), s: AsyncSe
     c = await s.get(Consentimiento, cid)
     if c is None:
         raise HTTPException(404, "No encontramos ese consentimiento. Recarga la página para ver la versión vigente.")
-    await _puede_consentir(ctx, s, c.persona_id)
+    await _exigir_consentir(ctx, s, c.persona_id)
     async with candado:
         await servicios.revocar(s, c, str(ctx.usuario_id), ctx.nombre)
         await s.commit()
@@ -359,10 +366,10 @@ async def rechazar_traslado(tid: uuid.UUID, ctx: Ctx = Depends(usuario_actual), 
     if tr is None:
         raise HTTPException(404, "No encontramos esa solicitud de traslado. Puede que la hayan retirado.")
     exigir(ctx, tr.org_destino_id, {"director"})
-    tr.estado, tr.resuelto_en, tr.resuelto_por = "rechazado", ahora(), ctx.usuario_id
-    s.add(Auditoria(ts=ahora(), actor=str(ctx.usuario_id), actor_nombre=ctx.nombre, accion="trasladar_rechazo",
-                    persona_id=tr.persona_id, organizacion_id=tr.org_destino_id, detalle={"traslado_id": str(tid)}))
-    await s.commit()
+    async with candado:
+        await servicios.rechazar_traslado(s, tr, ctx.usuario_id, ctx.nombre)
+        await s.commit()
+    await vivo.emitir_pendientes()
     return {"id": str(tr.id), "estado": tr.estado}
 
 
@@ -415,28 +422,60 @@ async def get_plano(sid: uuid.UUID, ctx: Ctx = Depends(usuario_actual), s: Async
 _TIPOS_ZONA = {"habitacion", "comedor", "estar", "enfermeria", "banos", "pasillo", "hall", "patio"}
 
 
-def validar_plano(pl: dict) -> list[str]:
+def _lista_de_objetos(pl: dict, clave: str) -> list[dict] | None:
+    v = pl.get(clave) or []
+    return v if isinstance(v, list) and all(isinstance(x, dict) for x in v) else None
+
+
+def validar_plano(pl: Any) -> list[str]:
+    """Todo lo que leen el gemelo y las reglas tiene que venir con la forma esperada."""
+    if not isinstance(pl, dict):
+        return ["El plano no tiene el formato esperado"]
+    listas = {k: _lista_de_objetos(pl, k) for k in ("pisos", "zonas", "beacons")}
+    if malas := [k for k, v in listas.items() if v is None]:
+        return [f"El plano trae {k} con un formato que no reconocemos" for k in malas]
     errores = []
-    pisos = {p.get("id") for p in pl.get("pisos", [])}
+    pisos = {p["id"] for p in listas["pisos"] or [] if isinstance(p.get("id"), str)}
     if not pisos:
         errores.append("El plano necesita al menos un piso")
-    ids = set()
-    for z in pl.get("zonas", []):
+    ids: set[str] = set()
+    for z in listas["zonas"] or []:
         zid = z.get("id")
-        if not zid or zid in ids:
+        if not isinstance(zid, str) or not zid or zid in ids:
             errores.append(f"Zona sin id o repetida: {zid!r}")
+            continue
         ids.add(zid)
-        if z.get("tipo") not in _TIPOS_ZONA:
+        if not isinstance(z.get("nombre"), str):
+            errores.append(f"{zid}: falta el nombre")
+        if not isinstance(z.get("tipo"), str) or z["tipo"] not in _TIPOS_ZONA:
             errores.append(f"{zid}: tipo inválido {z.get('tipo')!r}")
-        if z.get("piso") not in pisos:
+        if not isinstance(z.get("piso"), str) or z["piso"] not in pisos:
             errores.append(f"{zid}: piso desconocido")
-        try:
-            if float(z["w"]) < 1 or float(z["h"]) < 1:
-                errores.append(f"{zid}: mide menos de 1 m")
-            float(z["x"]), float(z["y"])
-        except (KeyError, TypeError, ValueError):
+        medidas = [z.get(k) for k in ("x", "y", "w", "h")]
+        if not all(isinstance(m, int | float) and math.isfinite(m) for m in medidas):
             errores.append(f"{zid}: faltan medidas")
+        elif z["w"] < 1 or z["h"] < 1:
+            errores.append(f"{zid}: mide menos de 1 m")
+        camas = z.get("camas") or []
+        if not isinstance(camas, list) or not all(isinstance(c, str) for c in camas):
+            errores.append(f"{zid}: camas con un formato que no reconocemos")
+    if any(not isinstance(b.get("id"), str) or not isinstance(b.get("zona"), str) for b in listas["beacons"] or []):
+        errores.append("Hay un beacon sin id o sin zona")
     return errores
+
+
+def _camas(pl: dict | None) -> set[tuple[str, str | None]]:
+    """Piezas (con cama None) y camas del plano."""
+    return {(z["id"], c) for z in (pl or {}).get("zonas") or [] for c in (None, *(z.get("camas") or []))}
+
+
+def residentes_sin_pieza(org_id: uuid.UUID, nuevo: dict) -> list[str]:
+    """Guardar el plano no puede dejar a alguien viviendo en una pieza o cama que ya no existe."""
+    quitadas = _camas(vivo.orgs[org_id].plano) - _camas(nuevo)
+    nombres = {z["id"]: z["nombre"] for z in (vivo.orgs[org_id].plano or {}).get("zonas") or []}
+    return [f"No puedes quitar {nombres[p.habitacion]}{f', cama {p.cama}' if (p.habitacion, None) not in quitadas else ''}: "
+            f"ahí vive {p.nombre_corto}"
+            for p in vivo.personas_de(org_id) if (p.habitacion, p.cama) in quitadas or (p.habitacion, None) in quitadas]
 
 
 @router.put("/sitios/{sid}/plano")
@@ -448,6 +487,8 @@ async def put_plano(sid: uuid.UUID, body: dict, ctx: Ctx = Depends(usuario_actua
     plano_json = body.get("plano", body)
     if errores := validar_plano(plano_json):
         raise HTTPException(422, {"errores": errores})
+    if sitio.organizacion_id in vivo.orgs and (errores := residentes_sin_pieza(sitio.organizacion_id, plano_json)):
+        raise HTTPException(409, {"errores": errores})
     plano = (await s.execute(select(Plano).where(Plano.sitio_id == sid))).scalar_one_or_none()
     if plano is None:
         plano = Plano(id=uuid.uuid4(), sitio_id=sid, json=plano_json, actualizado_en=ahora())

@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 
 from conftest import AHORA
 from sqlalchemy import delete, func, select
-from vesta.core.tiempo import reloj, tz_local
+from vesta.core.tiempo import ahora, reloj, tz_local
 from vesta.domain.models import Alerta, Evento, Notificacion, uid
 from vesta.ingest.pipeline import ingerir
 from vesta.live.estado import vivo
@@ -29,6 +29,9 @@ def local(h: int, m: int, dias: int = 0) -> datetime:
 
 
 async def gc(imei: str, tipo: str, t: datetime, **data):
+    """Lectura del reloj en `t`. Si `t` va adelante de la hora virtual, el tiempo avanza hasta ahí."""
+    if t > ahora():
+        reloj().fijar(t)
     return await ingerir("gcare_4g", {"imei": imei, "type": tipo, "ts": int(t.timestamp()), "data": data})
 
 

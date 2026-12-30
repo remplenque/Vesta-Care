@@ -10,12 +10,11 @@ BATT {pct}, WEAR {on}, STEPS {count}, HB {}.
 
 from __future__ import annotations
 
-import json
 from datetime import datetime
 from typing import Any
 
 from ..domain.schemas import EventoCrudoNormalizable
-from .base import AdaptadorError, a_datetime, num, registrar
+from .base import AdaptadorError, a_datetime, leer_json, num, registrar
 
 # SUPUESTO: formato simulado, validar con proveedor
 _MAPA: dict[str, tuple[str, str]] = {
@@ -37,10 +36,7 @@ class GCare4G:
     def parse(self, payload: bytes | dict, recibido_en: datetime) -> list[EventoCrudoNormalizable]:
         # SUPUESTO: formato simulado, validar con proveedor
         if isinstance(payload, bytes | bytearray):
-            try:
-                payload = json.loads(payload)
-            except json.JSONDecodeError as e:
-                raise AdaptadorError("JSON inválido") from e
+            payload = leer_json(payload)
         if isinstance(payload, list):
             out: list[EventoCrudoNormalizable] = []
             for p in payload:

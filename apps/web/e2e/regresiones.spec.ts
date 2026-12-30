@@ -78,4 +78,55 @@ test.describe("regresiones", () => {
     await page.reload();
     await expect(page.getByText(/Pulso: no autorizado por la persona/)).toBeVisible();
   });
+
+  test("al resolver la última urgente con el filtro puesto, la cola vuelve a mostrar las demás", async ({ page, request }) => {
+    const demo = new Demo(request);
+    await caida(request, demo, "860000000000108");
+    const alerta = await demo.esperarAlerta(AROMOS, "R02_CAIDA", "Sergio Lillo", 10_000);
+    const ts = Math.floor((await demo.ahora()).getTime() / 1000);
+    await request.post("/ingest/gcare_4g", { data: { imei: "860000000000107", type: "BATT", ts, data: { pct: 4 } } });
+    await expect.poll(async () => (await demo.alertas(AROMOS)).some((a) => a.regla === "R09_BATERIA")).toBe(true);
+    await entrar(page, "paula@losaromos.demo", `/eleam/${AROMOS}/turno`);
+    const filtro = page.getByRole("group", { name: "Filtrar alertas por severidad" }).getByRole("button", { name: /Urgentes/ });
+    await filtro.click();
+    const bateria = page.getByRole("article").filter({ hasText: /[Bb]atería/ });
+    await expect(bateria).toHaveCount(0);
+    const auth = { authorization: `Bearer ${await demo.token("paula@losaromos.demo")}` };
+    await request.post(`/api/alertas/${alerta.id}/resolver`, { headers: auth, data: { tipo: "atendida", nota: "Bien" } });
+    await expect(filtro).toHaveCount(0);
+    await expect(bateria.first()).toBeVisible();
+  });
+
+  test("en el plano, un clic solo selecciona; un arrastre se deshace en un paso", async ({ page }) => {
+    await entrar(page, "paula@losaromos.demo", `/eleam/${AROMOS}/turno?panel=plano`);
+    const deshacer = page.getByRole("button", { name: "Deshacer" });
+    const rehacer = page.getByRole("button", { name: "Rehacer" });
+    const zona = page.getByRole("application").getByRole("button").first();
+    await zona.click();
+    await expect(zona).toHaveAttribute("aria-pressed", "true");
+    await expect(deshacer).toBeDisabled();
+    const x0 = await zona.getAttribute("x");
+    const c = (await zona.boundingBox())!;
+    await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(c.x + c.width / 2 + 60, c.y + c.height / 2, { steps: 6 });
+    await page.mouse.up();
+    await expect(deshacer).toBeEnabled();
+    await deshacer.click();
+    await expect(zona).toHaveAttribute("x", x0!);
+    await expect(deshacer).toBeDisabled();
+    await zona.click();
+    await expect(rehacer).toBeEnabled(); // seleccionar no borra lo que se puede rehacer
+  });
+
+  test("la representante que retira todo puede volver a otorgar", async ({ page, request }) => {
+    const demo = new Demo(request);
+    const sergio = (await demo.get<{ id: string; ref: string }[]>(`orgs/${AROMOS}/personas`)).find((p) => p.ref === "r08")!;
+    const auth = { authorization: `Bearer ${await demo.token("claudia@familia.demo")}` };
+    const { vigente } = await (await request.get(`/api/personas/${sergio.id}/consentimientos`, { headers: auth })).json();
+    expect((await request.post(`/api/consentimientos/${vigente.id}/revocar`, { headers: auth })).ok()).toBeTruthy();
+    await entrar(page, "claudia@familia.demo", `/familia/${AROMOS}/hoy`);
+    await page.getByRole("link", { name: "revisar el consentimiento" }).click();
+    await expect(page.getByRole("button", { name: "Siguiente" })).toBeVisible();
+  });
 });

@@ -299,3 +299,27 @@ de antes. Los datos no se borran: si la persona vuelve a autorizar, reaparecen.
 Las organizaciones de familia (que son la casa de alguien) solo las ve quien pertenece a ellas; las residencias siguen
 visibles para elegir destino de un traslado. El familiar vinculado no ve traslados, camas libres ni el plan. Un reloj
 registrado en otra organización no se puede tomar con solo saber su número.
+
+### D-050 · Lecturas imposibles, adelantadas o atrasadas
+- **Imposibles** (pulso 0 o 999, batería 500 %, oxígeno −40 %, posición fuera del mapa, `NaN`): se descartan y se
+  cuentan en `descartados` de la respuesta de ingesta. Los rangos están en `RANGOS_POSIBLES` (`domain/catalogo.py`): son
+  límites de lo que un reloj puede medir, no umbrales clínicos.
+- **Adelantadas** más de 5 min respecto de cuando llegan (en tiempo virtual si la demo va acelerada): también se
+  descartan; si no, congelarían el dato en vivo. Un SOS o una caída **nunca** se descartan: se les corrige la hora o se
+  les quita la posición.
+- **Atrasadas**: quedan en el historial, pero no cambian lo que se ve ahora ni abren alertas (batería, muñeca, pulso,
+  oxígeno, sueño y salidas de la geocerca). Los SOS y caídas atrasados sí alertan.
+- R05/R06: con más de `fc_hueco_max_min` (20 min) sin lecturas, la ventana de "sostenido" parte de cero.
+
+### D-051 · El representante siempre puede volver a otorgar
+Quien representaba a la persona en la última versión del consentimiento (aunque esté revocada) puede verlo y otorgar una
+nueva, incluso si ya no ve ningún otro dato. El resto de la información sigue cerrada hasta que lo haga.
+
+### D-052 · R10 avisa una vez por noche y episodio
+Si el equipo resuelve "reloj fuera de la muñeca de noche", no se reabre mientras la persona siga sin ponérselo esa noche.
+Vuelve a avisar si se lo pone y se lo saca otra vez, o la noche siguiente.
+
+### D-053 · Acciones que chocan entre sí se rechazan con explicación
+Un traslado se acepta solo hacia una cama que existe y está libre, y se responde una sola vez; rechazarlo avisa a quien
+lo pidió. El plano no se puede guardar si quita la pieza o la cama donde vive alguien. Las invitaciones piden un correo
+válido, no se repiten y, mientras están pendientes, ocupan cupo del plan de la familia.

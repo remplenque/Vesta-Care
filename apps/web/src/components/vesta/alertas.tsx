@@ -161,6 +161,8 @@ export function AlertQueue({
     lista.forEach((a) => c[a.severidad]++);
     return c;
   }, [lista]);
+  // Resuelta la última del filtro, su botón desaparece: se vuelve a "Todas" para no dejar la lista en blanco.
+  if (filtro !== "todas" && !cuenta[filtro]) setFiltro("todas");
   const visibles = filtro === "todas" ? lista : lista.filter((a) => a.severidad === filtro);
   const ref = useRef<HTMLUListElement>(null);
 

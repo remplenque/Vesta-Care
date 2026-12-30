@@ -59,6 +59,9 @@ async def evaluar(s: AsyncSession, p: PersonaVivo, ev: VestaEvento) -> list[str]
             await al.auto_resolver(s, p, "R04_SALIDA", "Volvió a casa")
     elif sub == "fc" and ev.valor is not None:
         ventana = timedelta(minutes=c["ventana_fc_sostenida_min"])
+        if p.fc_evaluada is not None and ev.ts - p.fc_evaluada > timedelta(minutes=c["fc_hueco_max_min"]):
+            p.fc_alta_desde = p.fc_baja_desde = None  # sin lecturas entremedio no se sabe si se mantuvo
+        p.fc_evaluada = ev.ts
         if ev.valor > p.umbral("fc_alta_bpm"):
             p.fc_alta_desde = p.fc_alta_desde or ev.ts
             if ev.ts - p.fc_alta_desde >= ventana:
@@ -134,10 +137,13 @@ async def tick(s: AsyncSession) -> int:
         # R10: fuera de la muñeca de noche (ELEAM)
         if org.es_eleam and p.fuera_muneca_desde is not None and _es_noche(t):
             desde = max(p.fuera_muneca_desde, _inicio_noche(t))
-            if t - desde >= timedelta(minutes=c["fuera_muneca_noche_min"]) and not vivo.alerta_activa(p.id, "R10_FUERA_MUNECA_NOCHE"):
-                await al.abrir_o_actualizar(s, p, "R10_FUERA_MUNECA_NOCHE", "atencion", t, None, p.zona,
-                                            {"desde": p.fuera_muneca_desde.isoformat()})
-                n += 1
+            if t - desde >= timedelta(minutes=c["fuera_muneca_noche_min"]) and p.r10_avisada != desde:
+                # Una vez por episodio y noche: si el equipo ya la resolvió, sigue resuelta aunque no se ponga el reloj.
+                p.r10_avisada = desde
+                if not vivo.alerta_activa(p.id, "R10_FUERA_MUNECA_NOCHE") and not await _r10_atendida(s, p, desde):
+                    await al.abrir_o_actualizar(s, p, "R10_FUERA_MUNECA_NOCHE", "atencion", t, None, p.zona,
+                                                {"desde": p.fuera_muneca_desde.isoformat()})
+                    n += 1
         # R11: sin pasos en la mañana (Familia, autovalente)
         if not org.es_eleam and p.movilidad == "autovalente" and "actividad" in p.alcances:
             n += await _r11(s, p, t)
@@ -155,6 +161,13 @@ async def tick(s: AsyncSession) -> int:
                 await al.escalar(s, a)
                 n += 1
     return n
+
+
+async def _r10_atendida(s: AsyncSession, p: PersonaVivo, desde: datetime) -> bool:
+    """¿El equipo ya resolvió el R10 de este episodio? (la memoria se pierde al reiniciar la API)"""
+    return (await s.execute(select(Alerta.id).where(
+        Alerta.persona_id == p.id, Alerta.regla == "R10_FUERA_MUNECA_NOCHE", Alerta.estado == "resuelta",
+        Alerta.abierta_en >= desde).limit(1))).first() is not None
 
 
 def _inicio_noche(t: datetime) -> datetime:

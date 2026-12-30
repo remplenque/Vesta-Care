@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 import uuid
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
+from statistics import median
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
@@ -16,6 +18,7 @@ from ..core.config import planes_cfg
 from ..core.db import get_session
 from ..core.permisos import INVITA, exigir, prohibido, rol_en_org
 from ..core.tiempo import ahora, tz_local
+from ..domain import servicios
 from ..domain.catalogo import FUENTE_INFO, REGLAS, ROL_VINCULADO, ROLES_ELEAM, ROLES_FAMILIA
 from ..domain.models import (
     Alerta,
@@ -36,11 +39,17 @@ from ..live.estado import iso, vivo
 router = APIRouter(prefix="/api", tags=["organizaciones"])
 
 
+_EMAIL = re.compile(r"[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>.]{2,}")
 EQUIPO = ROLES_ELEAM | ROLES_FAMILIA  # todos menos el familiar vinculado
 
 
 def _local(t: datetime | None) -> str:
     return t.astimezone(tz_local()).strftime("%Y-%m-%d %H:%M") if t else ""
+
+
+def _celda(x: object) -> object:
+    """Excel ejecuta como fórmula un texto que parte con = + - @: se antepone un apóstrofo."""
+    return f"'{x}" if isinstance(x, str) and x[:1] in ("=", "+", "-", "@", "\t", "\r") else x
 
 
 @router.get("/orgs")
@@ -187,7 +196,8 @@ async def org_bitacora(org: str, desde: datetime | None = None, hasta: datetime 
     claves = ("consentimiento_version", "revocar", "trasladar", "trasladar_solicitud", "editar_plano", "escalar_alerta",
               "reabrir_alerta")
     hitos = (await s.execute(select(Auditoria).where(Auditoria.organizacion_id == o.id, Auditoria.accion.in_(claves),
-                                                     Auditoria.ts >= desde).order_by(Auditoria.ts.desc()).limit(100))).scalars()
+                                                     Auditoria.ts >= desde, Auditoria.ts < (hasta or datetime.max.replace(tzinfo=UTC)))
+                              .order_by(Auditoria.ts.desc()).limit(100))).scalars()
     resueltas = [a for a in alertas if a["estado"] == "resuelta" and a["reconocida_en"]]
     tiempos = [(datetime.fromisoformat(a["reconocida_en"]) - datetime.fromisoformat(a["pide_atencion_desde"])).total_seconds() / 60
                for a in resueltas if a["resuelta_por"]]
@@ -199,16 +209,16 @@ async def org_bitacora(org: str, desde: datetime | None = None, hasta: datetime 
         "resumen": {"total": len(alertas), "resueltas": sum(a["estado"] == "resuelta" for a in alertas),
                     "criticas": sum(a["severidad"] == "critica" for a in alertas),
                     "falsas_alarmas": sum(a["tipo_resolucion"] == "falsa_alarma" for a in alertas),
-                    "min_reconocer_mediana": sorted(tiempos)[len(tiempos) // 2] if tiempos else None},
+                    "min_reconocer_mediana": round(median(tiempos), 1) if tiempos else None},
     }
 
 
 @router.get("/orgs/{org}/bitacora.csv")
 async def org_bitacora_csv(org: str, desde: datetime | None = None, hasta: datetime | None = None,
-                           ctx: Ctx = Depends(usuario_actual), s: AsyncSession = Depends(get_session)) -> StreamingResponse:
+                           regla: str | None = None, estado: str | None = None, ctx: Ctx = Depends(usuario_actual), s: AsyncSession = Depends(get_session)) -> StreamingResponse:
     o = await resolver_org(s, org)
     exigir(ctx, o.id, ROLES_ELEAM | {"cuidador_principal"})
-    q = _filtro_alertas(select(Alerta).where(Alerta.organizacion_id == o.id), desde, hasta, None, None)
+    q = _filtro_alertas(select(Alerta).where(Alerta.organizacion_id == o.id), desde, hasta, regla, estado)
     buf = io.StringIO()
     buf.write("﻿")  # Excel abre bien los acentos
     w = csv.writer(buf, delimiter=";")
@@ -218,13 +228,13 @@ async def org_bitacora_csv(org: str, desde: datetime | None = None, hasta: datet
         p = vivo.personas.get(a.persona_id)
         desde_a = datetime.fromisoformat(vivo.alerta_dict(a)["pide_atencion_desde"])
         mins = round((a.reconocida_en - desde_a).total_seconds() / 60, 1) if a.reconocida_en else ""
-        w.writerow([_local(a.abierta_en), p.nombre_corto if p else "", p.habitacion if p else "", a.regla,
+        w.writerow([_celda(x) for x in (_local(a.abierta_en), p.nombre_corto if p else "", p.habitacion if p else "", a.regla,
                     REGLAS.get(a.regla, {}).get("titulo", a.regla), a.severidad, a.estado, a.zona or "",
                     vivo.usuarios.get(a.reconocida_por, "") if a.reconocida_por else "", _local(a.reconocida_en), mins,
                     vivo.usuarios.get(a.resuelta_por, "Sistema") if a.resuelta_en else "", _local(a.resuelta_en),
-                    a.tipo_resolucion or "", a.nota_resolucion or "", _local(a.escalada_en)])
+                    a.tipo_resolucion or "", a.nota_resolucion or "", _local(a.escalada_en))])
     s.add(Auditoria(ts=ahora(), actor=str(ctx.usuario_id), actor_nombre=ctx.nombre, accion="exportar_bitacora",
-                    organizacion_id=o.id, detalle={"desde": iso(desde), "hasta": iso(hasta)}))
+                    organizacion_id=o.id, detalle={"desde": iso(desde), "hasta": iso(hasta), "regla": regla, "estado": estado}))
     await s.commit()
     nombre = f"bitacora-{o.slug}-{ahora().astimezone(tz_local()):%Y%m%d}.csv"
     return StreamingResponse(iter([buf.getvalue()]), media_type="text/csv; charset=utf-8",
@@ -260,12 +270,23 @@ async def invitar(org: str, body: InvitacionIn, ctx: Ctx = Depends(usuario_actua
     rol = exigir(ctx, o.id, INVITA, "Solo la dirección o el cuidador principal pueden invitar")
     if rol == "director" and body.rol not in ("familiar_vinculado", "cuidador"):
         raise HTTPException(422, "Desde la dirección puedes invitar a familiares o cuidadores.")
+    email = body.email.strip().lower()
+    if not _EMAIL.fullmatch(email):
+        raise HTTPException(422, "Revisa el correo: tiene que ser como nombre@correo.cl.")
+    if body.persona_id is not None and (body.persona_id not in vivo.personas or vivo.personas[body.persona_id].org_id != o.id):
+        raise HTTPException(422, "Esa persona no pertenece a esta organización.")
+    ya = select(Invitacion.id).where(Invitacion.organizacion_id == o.id, Invitacion.email == email, Invitacion.estado == "pendiente",
+                                     Invitacion.persona_id == body.persona_id if body.persona_id else Invitacion.persona_id.is_(None))
+    if (await s.execute(ya.limit(1))).first():
+        raise HTTPException(409, "Ya hay una invitación pendiente para ese correo.")
     if o.tipo == "FAMILIA":
         n = (await s.execute(select(func.count()).select_from(Membresia).where(Membresia.organizacion_id == o.id))).scalar_one()
+        n += (await s.execute(select(func.count()).select_from(Invitacion).where(
+            Invitacion.organizacion_id == o.id, Invitacion.estado == "pendiente"))).scalar_one()
         limite = plan_cfg(o.plan).get("max_cuidadores")
         if limite and n >= limite:
-            raise HTTPException(402, f"Tu plan permite {limite} cuidadores. Cambia a Familia Plus para sumar más.")
-    i = Invitacion(id=uuid.uuid4(), organizacion_id=o.id, email=body.email.strip().lower(), nombre=body.nombre, rol=body.rol,
+            raise HTTPException(402, f"Tu plan permite {limite} cuidadores, contando las invitaciones pendientes. Cambia a Familia Plus para sumar más.")
+    i = Invitacion(id=uuid.uuid4(), organizacion_id=o.id, email=email, nombre=body.nombre, rol=body.rol,
                    persona_id=body.persona_id, creada_por=ctx.usuario_id, creada_en=ahora(), estado="pendiente")
     s.add(i)
     s.add(Auditoria(ts=ahora(), actor=str(ctx.usuario_id), actor_nombre=ctx.nombre, accion="invitar",
@@ -297,14 +318,7 @@ async def org_traslados(org: str, ctx: Ctx = Depends(usuario_actual), s: AsyncSe
 async def camas_libres(org: str, ctx: Ctx = Depends(usuario_actual), s: AsyncSession = Depends(get_session)) -> list[dict]:
     o = await resolver_org(s, org)
     exigir(ctx, o.id, EQUIPO, "Solo el equipo puede ver las camas libres")
-    info = vivo.orgs[o.id]
-    ocupadas = {(p.habitacion, p.cama) for p in vivo.personas_de(o.id)}
-    libres = []
-    for z in (info.plano or {}).get("zonas", []):
-        for c in z.get("camas", []) or []:
-            if (z["id"], c) not in ocupadas:
-                libres.append({"habitacion": z["id"], "nombre": z["nombre"], "cama": c})
-    return libres
+    return servicios.camas_libres(o.id)
 
 
 @router.get("/planes")

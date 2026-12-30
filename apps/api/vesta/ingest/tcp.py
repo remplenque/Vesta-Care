@@ -27,6 +27,9 @@ async def atender(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) ->
                 except AdaptadorError as e:
                     log.info("trama descartada: %s", e)
                     continue
+                except Exception:  # una trama mala no puede cortar la conexión del reloj
+                    log.exception("no se pudo procesar una trama")
+                    continue
                 if t.contenido.split(",", 1)[0] == "LK":
                     writer.write(construir_trama(t.imei, "LK").encode())
             await writer.drain()

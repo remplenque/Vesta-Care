@@ -186,7 +186,7 @@ export function HeroPersona({ p, slug, vinculado }: { p: Persona; slug: string; 
 }
 
 /** Vinculado sin Conexión Familia activa, o sin permiso de la persona. */
-export function PersonaBloqueada({ p, onActivar }: { p: Persona; onActivar: () => void }) {
+export function PersonaBloqueada({ p, slug, onActivar }: { p: Persona; slug: string; onActivar: () => void }) {
   const [ocupado, setOcupado] = useState(false);
   const nombre = primerNombre(p.nombres);
   if (p.bloqueo === "sin_permiso")
@@ -201,6 +201,13 @@ export function PersonaBloqueada({ p, onActivar }: { p: Persona; onActivar: () =
         </div>
         <p className="mt-4 text-body text-muted">
           {nombre} no autorizó compartir sus datos con la familia. Es su decisión y la respetamos. Si crees que cambió de opinión, conversa con la residencia.
+        </p>
+        <p className="mt-2 text-body text-muted">
+          Si eres su representante, puedes{" "}
+          <Link href={`/familia/${slug}/consentimiento`} className="font-medium text-accent-700 underline">
+            revisar el consentimiento
+          </Link>
+          .
         </p>
       </section>
     );

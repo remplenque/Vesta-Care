@@ -141,7 +141,9 @@ class PersonaVivo:
     sueno_min: float | None = None
     sueno_ts: datetime | None = None
     bateria: int | None = None
+    bateria_ts: datetime | None = None
     en_muneca: bool | None = None
+    muneca_ts: datetime | None = None
     ultima_senal: datetime | None = None  # recibido_en más reciente (¿el reloj habla?)
     ultimo_dato: datetime | None = None  # ts más reciente (¿de cuándo es lo último que sabemos?)
     latencia_s: float | None = None
@@ -149,8 +151,10 @@ class PersonaVivo:
     # memoria de reglas
     fc_alta_desde: datetime | None = None
     fc_baja_desde: datetime | None = None
+    fc_evaluada: datetime | None = None  # ts de la última lectura que vio el motor
     spo2_bajas: int = 0
     fuera_muneca_desde: datetime | None = None
+    r10_avisada: datetime | None = None  # episodio (inicio) que ya generó su R10
     r11_evaluado: date | None = None
 
     @property
@@ -275,7 +279,7 @@ class EstadoVivo:
         if p.en_muneca is False and (e := await self._ultimo(s, p.id, "fuera_muneca")):
             p.fuera_muneca_desde = e.ts
         ult = (await s.execute(select(func.max(Evento.ts)).where(Evento.persona_id == p.id))).scalar_one_or_none()
-        p.ultimo_dato = _aware(ult)
+        p.ultimo_dato = p.bateria_ts = p.muneca_ts = _aware(ult)
         if (e := await self._ultimo_evento(s, p.id)) is not None:
             ts_max = (await s.execute(select(func.max(Evento.ts)).where(
                 Evento.persona_id == p.id, Evento.recibido_en == e.recibido_en))).scalar_one()

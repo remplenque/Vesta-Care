@@ -50,7 +50,7 @@ async def procesar(s: AsyncSession, crudos: list[EventoCrudoNormalizable]) -> tu
     tocados: dict[uuid.UUID, PersonaVivo] = {}
     mas_nuevo: dict[uuid.UUID, tuple[datetime, datetime]] = {}  # persona → (ts más nuevo del lote, recibido)
     en_lote: set[tuple[str, str]] = set()
-    for crudo in crudos:
+    for crudo in sorted(crudos, key=lambda c: c.ts):  # un lote puede venir desordenado
         disp = vivo.dispositivo(crudo.fuente, crudo.dispositivo_externo)
         if disp is None or disp[1] is None or disp[1] not in vivo.personas:
             res.dispositivo_desconocido += 1
@@ -58,7 +58,9 @@ async def procesar(s: AsyncSession, crudos: list[EventoCrudoNormalizable]) -> tu
         disp_id, pid = disp
         p = vivo.personas[pid]
         org = vivo.orgs[p.org_id]
-        for ev, zona, dentro in normalizar(org, p, crudo):
+        normalizados = normalizar(org, p, crudo)
+        res.descartados += not normalizados
+        for ev, zona, dentro in normalizados:
             clave = (ev.fuente, ev.id_externo)
             if clave in en_lote or vivo.visto(*clave) or await _existe(s, *clave):
                 res.duplicados += 1
@@ -89,8 +91,9 @@ async def procesar(s: AsyncSession, crudos: list[EventoCrudoNormalizable]) -> tu
             res.aceptados += 1
             latencias.append(max(0.0, (ve.recibido_en - ve.ts).total_seconds()))
             await motor.senal_recibida(s, p)
-            _actualizar_vivo(p, ve, dentro if ubic_ok else None)
-            res.alertas.extend(await motor.evaluar(s, p, ve))
+            # Un dato más viejo que el que ya tenemos queda en el historial, pero no cambia el presente ni alerta (D-050).
+            if _actualizar_vivo(p, ve, dentro if ubic_ok else None):
+                res.alertas.extend(await motor.evaluar(s, p, ve))
             vivo.encolar(p.org_id, {"t": "evento", "persona_id": str(p.id), "evento": ve.model_dump(mode="json")}, p.id)
             tocados[p.id] = p
             previo = mas_nuevo.get(p.id)
@@ -125,16 +128,20 @@ def _pasos_incrementales(p: PersonaVivo, ev: VestaEvento) -> float:
     return max(0.0, acumulado - p.pasos_hoy)
 
 
-def _actualizar_vivo(p: PersonaVivo, ev: VestaEvento, dentro: bool | None) -> None:
+def _actualizar_vivo(p: PersonaVivo, ev: VestaEvento, dentro: bool | None) -> bool:
+    """Falso si el evento es más viejo que lo último que se sabe de lo mismo (los SOS y caídas siempre cuentan)."""
+    vigente = True
     if p.ultima_senal is None or ev.recibido_en > p.ultima_senal:
         p.ultima_senal = ev.recibido_en
     if p.ultimo_dato is None or ev.ts > p.ultimo_dato:
         p.ultimo_dato = ev.ts
     sub, v = ev.subtipo, ev.valor
-    if sub == "fc" and v is not None and (p.fc_ts is None or ev.ts >= p.fc_ts):
-        p.fc, p.fc_ts = v, ev.ts
-    elif sub == "spo2" and v is not None and (p.spo2_ts is None or ev.ts >= p.spo2_ts):
-        p.spo2, p.spo2_ts = v, ev.ts
+    if sub == "fc" and v is not None:
+        if vigente := p.fc_ts is None or ev.ts >= p.fc_ts:
+            p.fc, p.fc_ts = v, ev.ts
+    elif sub == "spo2" and v is not None:
+        if vigente := p.spo2_ts is None or ev.ts >= p.spo2_ts:
+            p.spo2, p.spo2_ts = v, ev.ts
     elif sub == "pasos" and v is not None:
         dia = ev.ts.astimezone(tz_local()).date()
         if p.pasos_dia != dia and (p.pasos_dia is None or dia > p.pasos_dia):
@@ -142,13 +149,14 @@ def _actualizar_vivo(p: PersonaVivo, ev: VestaEvento, dentro: bool | None) -> No
         if dia == p.pasos_dia:
             p.pasos_hoy += int(v)
     elif sub == "sueno_min" and v is not None:
-        p.sueno_min, p.sueno_ts = v, ev.ts
+        if vigente := p.sueno_ts is None or ev.ts >= p.sueno_ts:
+            p.sueno_min, p.sueno_ts = v, ev.ts
     elif sub == "bateria" and v is not None:
-        p.bateria = int(v)
-    elif sub == "en_muneca":
-        p.en_muneca = True
-    elif sub == "fuera_muneca":
-        p.en_muneca = False
+        if vigente := p.bateria_ts is None or ev.ts >= p.bateria_ts:
+            p.bateria, p.bateria_ts = int(v), ev.ts
+    elif sub in ("en_muneca", "fuera_muneca"):
+        if vigente := p.muneca_ts is None or ev.ts >= p.muneca_ts:
+            p.en_muneca, p.muneca_ts = sub == "en_muneca", ev.ts
     if ev.lat is not None or ev.zona is not None:
         if p.pos_ts is None or ev.ts >= p.pos_ts:
             if ev.zona is not None:
@@ -162,3 +170,4 @@ def _actualizar_vivo(p: PersonaVivo, ev: VestaEvento, dentro: bool | None) -> No
                 elif dentro:
                     p.afuera_desde = None
                 p.en_sitio = dentro
+    return vigente
