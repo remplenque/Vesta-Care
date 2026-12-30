@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from .catalogo import Fuente
+
+
+def texto(maximo: int, minimo: int = 0) -> Any:
+    """Sin espacios alrededor y con el largo de la columna: Postgres rechaza lo que no cabe."""
+    return Annotated[str, StringConstraints(strip_whitespace=True, min_length=minimo, max_length=maximo)]
 
 
 class EventoCrudoNormalizable(BaseModel):
@@ -77,19 +82,19 @@ class LoginIn(BaseModel):
 
 class ResolverIn(BaseModel):
     tipo: Literal["falsa_alarma", "atendida", "derivada"]
-    nota: str = Field(min_length=3, max_length=500)
+    nota: texto(500, 3)
 
 
 class ConsentimientoIn(BaseModel):
     otorgado_por: Literal["persona", "representante"]
     representante: dict[str, str] | None = None
     alcances: list[Literal["vitales", "ubicacion", "alertas", "actividad", "compartir_familia"]]
-    motivo: str | None = None
+    motivo: texto(200) | None = None
 
 
 class TrasladoIn(BaseModel):
     org_destino: str
-    nota: str | None = None
+    nota: texto(500) | None = None
 
 
 class AceptarTrasladoIn(BaseModel):
@@ -100,14 +105,14 @@ class AceptarTrasladoIn(BaseModel):
 
 class DispositivoIn(BaseModel):
     fuente: Literal["gcare_4g", "generic_4g", "health_connect", "healthkit"]
-    id_externo: str = Field(min_length=3, max_length=64)
+    id_externo: texto(64, 3)
     persona_id: UUID | None = None
-    modelo_ficticio: str | None = None
+    modelo_ficticio: texto(120) | None = None
 
 
 class InvitacionIn(BaseModel):
-    email: str
-    nombre: str = ""
+    email: texto(160)
+    nombre: texto(120) = ""
     rol: Literal["cuidador_secundario", "cuidador_principal", "familiar_vinculado", "cuidador"]
     persona_id: UUID | None = None
 

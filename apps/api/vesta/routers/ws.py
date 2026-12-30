@@ -55,7 +55,11 @@ async def ws_org(ws: WebSocket, org: str, token: str = "") -> None:
                 if lector in hecho:
                     getter.cancel()
                     break
-                await ws.send_json(getter.result())
+                msg = getter.result()
+                if msg["t"] == "_cerrar":  # le quitaron el acceso mientras miraba
+                    await ws.close(code=4403)
+                    break
+                await ws.send_json(msg)
         finally:
             lector.cancel()
     except (WebSocketDisconnect, RuntimeError):

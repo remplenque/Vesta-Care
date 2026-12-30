@@ -58,7 +58,7 @@ from ..domain.schemas import (
     VinculoConfigIn,
 )
 from ..ingest.pipeline import candado
-from ..live.estado import PersonaVivo, iso, vivo
+from ..live.estado import PersonaVivo, inicio_dia_local, iso, vivo
 from ..rules import alertas as al
 
 router = APIRouter(prefix="/api", tags=["personas"])
@@ -107,7 +107,7 @@ async def persona(pid: uuid.UUID, ctx: Ctx = Depends(usuario_actual), s: AsyncSe
 
 @router.get("/personas/{pid}/eventos")
 async def eventos(pid: uuid.UUID, tipo: str | None = None, subtipo: str | None = None, desde: datetime | None = None,
-                  hasta: datetime | None = None, limite: int = Query(200, le=2000), ctx: Ctx = Depends(usuario_actual),
+                  hasta: datetime | None = None, limite: int = Query(200, ge=1, le=2000), ctx: Ctx = Depends(usuario_actual),
                   s: AsyncSession = Depends(get_session)) -> list[dict]:
     p, rol = acceso_persona(ctx, pid)
     autorizados = [t for t, alcance in ALCANCE_POR_TIPO.items() if alcance in p.alcances]
@@ -135,7 +135,12 @@ async def eventos(pid: uuid.UUID, tipo: str | None = None, subtipo: str | None =
 
 
 _METRICA = {"fc": "fc", "spo2": "spo2", "pasos": "pasos", "sueno": "sueno_min"}
-_RANGO = {"24h": timedelta(hours=24), "7d": timedelta(days=7), "30d": timedelta(days=30)}
+_DIAS = {"24h": 1, "7d": 7, "30d": 30}
+
+
+def _hace_dias(n: int) -> datetime:
+    """Medianoche local de hace `n` días (0 = hoy)."""
+    return inicio_dia_local(ahora().astimezone(tz_local()).date() - timedelta(days=n))
 
 
 def _autoriza(p: PersonaVivo, subtipo: str) -> bool:
@@ -150,8 +155,10 @@ async def tendencias(pid: uuid.UUID, metrica: Literal["fc", "spo2", "pasos", "su
     org = vivo.orgs[p.org_id]
     t = ahora()
     dias_plan = plan_cfg(org.plan).get("historial_dias", 365)
-    limitado = _RANGO[rango] > timedelta(days=dias_plan)
-    desde = t - min(_RANGO[rango], timedelta(days=dias_plan))
+    limitado = _DIAS[rango] > dias_plan
+    # Horas y días completos: con "ahora menos 7 días" la primera barra traía solo un pedazo del día.
+    desde = (t.replace(minute=0, second=0, microsecond=0) - timedelta(hours=23) if rango == "24h"
+             else _hace_dias(min(_DIAS[rango], dias_plan) - 1))
     sub = _METRICA[metrica]
     autorizado = _autoriza(p, sub)
     filas = (await s.execute(select(Evento.ts, Evento.valor).where(Evento.persona_id == pid, Evento.subtipo == sub,
@@ -170,6 +177,9 @@ async def tendencias(pid: uuid.UUID, metrica: Literal["fc", "spo2", "pasos", "su
         valor = sum(vals) if metrica == "pasos" else (vals[-1] if metrica == "sueno" else mean(vals))
         puntos.append({"t": k.isoformat(), "valor": round(valor, 1), "min": min(vals), "max": max(vals), "n": len(vals)})
     valores = [pt["valor"] for pt in puntos]
+    # El día en curso todavía no termina: contarlo bajaría el promedio diario de pasos.
+    hoy = t.astimezone(tz).date().isoformat()
+    cerrados = [pt["valor"] for pt in puntos if not pt["t"].startswith(hoy)] if metrica == "pasos" and rango != "24h" else []
     umbrales = {}
     if metrica == "fc":
         umbrales = {"alto": p.umbral("fc_alta_bpm"), "bajo": p.umbral("fc_baja_bpm")}
@@ -181,7 +191,7 @@ async def tendencias(pid: uuid.UUID, metrica: Literal["fc", "spo2", "pasos", "su
     if metrica == "sueno":
         disponible = CAPACIDADES.get(p.fuente or "", {}).get("sueno", {}).get("nivel", "no") != "no"
     return {"metrica": metrica, "rango": rango, "unidad": {"fc": "bpm", "spo2": "%", "pasos": "pasos", "sueno": "min"}[metrica],
-            "puntos": puntos, "resumen": {"promedio": round(mean(valores), 1) if valores else None,
+            "puntos": puntos, "resumen": {"promedio": round(mean(cerrados or valores), 1) if valores else None,
                                           "min": min(valores) if valores else None, "max": max(valores) if valores else None,
                                           "ultimo": valores[-1] if valores else None},
             "umbrales": umbrales, "limitado_por_plan": limitado, "historial_dias": dias_plan, "disponible": disponible,
@@ -194,12 +204,17 @@ async def insights(pid: uuid.UUID, ctx: Ctx = Depends(usuario_actual), s: AsyncS
     p, _ = acceso_persona(ctx, pid)
     t = ahora()
     out: list[dict] = []
+    hoy = t.astimezone(tz_local()).date()
     suenos = (await s.execute(select(Evento.valor, Evento.ts).where(Evento.persona_id == pid, Evento.subtipo == "sueno_min",
-                                                                    Evento.ts >= t - timedelta(days=7))
+                                                                    Evento.valor.is_not(None), Evento.ts >= _hace_dias(7))
                               .order_by(Evento.ts.desc()))).all() if _autoriza(p, "sueno_min") else []
+    # Sin una noche reciente no se puede hablar de "anoche" ni de "las últimas noches".
+    ultima = suenos[0].ts.astimezone(tz_local()).date() if suenos else None
+    if ultima is None or ultima < hoy - timedelta(days=1):
+        suenos = []
     cortas = 0
     for v, _ in suenos:
-        if v is not None and v < 300:
+        if v < 300:
             cortas += 1
         else:
             break
@@ -207,23 +222,23 @@ async def insights(pid: uuid.UUID, ctx: Ctx = Depends(usuario_actual), s: AsyncS
         out.append({"tipo": "sueno", "tono": "atencion",
                     "texto": f"{p.nombres.split()[0]} durmió menos de 5 horas las últimas {cortas} noches.",
                     "sugerencia": "Conversen sobre cómo está durmiendo; si sigue así, coméntalo con su médico."})
-    elif suenos:
+    elif suenos and ultima == hoy:
         out.append({"tipo": "sueno", "tono": "ok",
                     "texto": f"Anoche durmió {int(suenos[0][0] // 60)} h {int(suenos[0][0] % 60)} min."})
     filas = (await s.execute(select(Evento.ts, Evento.valor).where(Evento.persona_id == pid, Evento.subtipo == "pasos",
-                                                                   Evento.ts >= t - timedelta(days=8)))).all() if _autoriza(p, "pasos") else []
-    hoy = t.astimezone(tz_local()).date()
+                                                                   Evento.ts >= _hace_dias(7)))).all() if _autoriza(p, "pasos") else []
     por_dia: dict = defaultdict(float)
     for ts, v in filas:
         por_dia[ts.astimezone(tz_local()).date()] += v or 0
     previos = [v for d, v in por_dia.items() if d != hoy]
-    if previos and p.pasos_hoy is not None:
+    pasos_hoy = p.pasos_de_hoy()
+    if previos:
         prom = mean(previos)
         hora = t.astimezone(tz_local()).hour
         esperado = prom * min(1.0, max(0.1, (hora - 7) / 13)) if hora >= 7 else 0
         if esperado > 200:
-            ratio = p.pasos_hoy / esperado
-            texto = (f"Hoy lleva {p.pasos_hoy:,} pasos".replace(",", ".") +
+            ratio = pasos_hoy / esperado
+            texto = (f"Hoy lleva {pasos_hoy:,} pasos".replace(",", ".") +
                      (", parecido a un día normal." if 0.7 <= ratio <= 1.3 else
                       (", más activo que de costumbre." if ratio > 1.3 else ", menos de lo habitual a esta hora.")))
             out.append({"tipo": "pasos", "tono": "ok" if ratio >= 0.7 else "info", "texto": texto})
@@ -252,12 +267,13 @@ async def reconocer(aid: uuid.UUID, ctx: Ctx = Depends(usuario_actual), s: Async
     a = await s.get(Alerta, aid)
     if a is None:
         raise HTTPException(404, "Esta alerta ya no está. Puede que otra persona la haya resuelto.")
-    exigir(ctx, a.organizacion_id, GESTIONA_ALERTAS, "Tu rol no puede reconocer alertas")
+    rol = exigir(ctx, a.organizacion_id, GESTIONA_ALERTAS, "Tu rol no puede reconocer alertas")
     async with candado:
+        await al.al_dia(s, a)
         d = await al.reconocer(s, a, ctx.usuario_id, ctx.nombre)
         await s.commit()
     await vivo.emitir_pendientes()
-    return d
+    return vivo.alerta_para(rol, ctx.usuario_id, d) or {}
 
 
 @router.post("/alertas/{aid}/resolver")
@@ -266,12 +282,13 @@ async def resolver(aid: uuid.UUID, body: ResolverIn, ctx: Ctx = Depends(usuario_
     a = await s.get(Alerta, aid)
     if a is None:
         raise HTTPException(404, "Esta alerta ya no está. Puede que otra persona la haya resuelto.")
-    exigir(ctx, a.organizacion_id, GESTIONA_ALERTAS, "Tu rol no puede resolver alertas")
+    rol = exigir(ctx, a.organizacion_id, GESTIONA_ALERTAS, "Tu rol no puede resolver alertas")
     async with candado:
-        d = await al.resolver(s, a, ctx.usuario_id, ctx.nombre, body.tipo, body.nota.strip())
+        await al.al_dia(s, a)
+        d = await al.resolver(s, a, ctx.usuario_id, ctx.nombre, body.tipo, body.nota)
         await s.commit()
     await vivo.emitir_pendientes()
-    return d
+    return vivo.alerta_para(rol, ctx.usuario_id, d) or {}
 
 
 # ------------------------------------------------------------------------------------------ consentimiento
@@ -373,6 +390,19 @@ async def rechazar_traslado(tid: uuid.UUID, ctx: Ctx = Depends(usuario_actual), 
     return {"id": str(tr.id), "estado": tr.estado}
 
 
+@router.post("/traslados/{tid}/retirar")
+async def retirar_traslado(tid: uuid.UUID, ctx: Ctx = Depends(usuario_actual), s: AsyncSession = Depends(get_session)) -> dict:
+    tr = await s.get(Traslado, tid)
+    if tr is None:
+        raise HTTPException(404, "No encontramos esa solicitud de traslado.")
+    exigir(ctx, tr.org_origen_id, {"cuidador_principal"}, "Solo el cuidador principal puede retirar la solicitud")
+    async with candado:
+        await servicios.retirar_traslado(s, tr, ctx.usuario_id, ctx.nombre)
+        await s.commit()
+    await vivo.emitir_pendientes()
+    return {"id": str(tr.id), "estado": tr.estado}
+
+
 # ------------------------------------------------------------------------------------------ vínculo familiar
 
 
@@ -461,6 +491,8 @@ def validar_plano(pl: Any) -> list[str]:
             errores.append(f"{zid}: camas con un formato que no reconocemos")
     if any(not isinstance(b.get("id"), str) or not isinstance(b.get("zona"), str) for b in listas["beacons"] or []):
         errores.append("Hay un beacon sin id o sin zona")
+    elif perdidos := [b["id"] for b in listas["beacons"] or [] if b["zona"] not in ids]:
+        errores.append(f"Hay beacons en una zona que no existe: {', '.join(perdidos)}")
     return errores
 
 
@@ -523,6 +555,7 @@ async def crear_dispositivo(body: DispositivoIn, ctx: Ctx = Depends(usuario_actu
             # Quien solo conoce el número no puede llevarse el reloj: las alertas de su dueño se irían con él.
             raise HTTPException(409, "Ese reloj ya está registrado en otra organización. Revisa el número o pide que lo liberen.")
         anterior = existe.persona_id if existe is not None and existe.persona_id != p.id else None
+        cambia = existe is None or existe.persona_id != p.id
         for viejo in (await s.execute(select(Dispositivo).where(Dispositivo.persona_id == p.id))).scalars():
             if existe is None or viejo.id != existe.id:
                 viejo.persona_id, viejo.estado = None, "no_usado"
@@ -530,7 +563,14 @@ async def crear_dispositivo(body: DispositivoIn, ctx: Ctx = Depends(usuario_actu
             existe = Dispositivo(id=uuid.uuid4(), fuente=body.fuente, id_externo=body.id_externo,
                                  modelo_ficticio=body.modelo_ficticio or FUENTE_INFO[body.fuente]["modelo"], estado="activo")
             s.add(existe)
-        existe.persona_id, existe.organizacion_id, existe.estado = p.id, p.org_id, "activo"
+        existe.organizacion_id = p.org_id
+        if cambia:
+            # Reloj que cambia de persona: lo último que mandó es de quien lo usaba antes.
+            existe.persona_id, existe.estado = p.id, "activo"
+            existe.ultima_senal = existe.bateria = existe.en_muneca = None
+            for afectada in (anterior, p.id):
+                if afectada in vivo.personas:
+                    await al.cerrar_del_reloj(s, vivo.personas[afectada], "Se cambió el reloj")
         s.add(Auditoria(ts=ahora(), actor=str(ctx.usuario_id), actor_nombre=ctx.nombre, accion="asignar_dispositivo",
                         persona_id=p.id, organizacion_id=p.org_id, detalle={"fuente": body.fuente, "id_externo": body.id_externo}))
         await s.commit()

@@ -90,7 +90,7 @@ def _filtro_alertas(q, desde: datetime | None, hasta: datetime | None, regla: st
 
 @router.get("/orgs/{org}/alertas")
 async def org_alertas(org: str, estado: str | None = None, regla: str | None = None, desde: datetime | None = None,
-                      hasta: datetime | None = None, persona: uuid.UUID | None = None, limite: int = Query(200, le=1000),
+                      hasta: datetime | None = None, persona: uuid.UUID | None = None, limite: int = Query(200, ge=1, le=1000),
                       ctx: Ctx = Depends(usuario_actual), s: AsyncSession = Depends(get_session)) -> list[dict]:
     o = await resolver_org(s, org)
     rol = rol_en_org(ctx, o.id)
@@ -108,7 +108,7 @@ async def org_alertas(org: str, estado: str | None = None, regla: str | None = N
 
 @router.get("/orgs/{org}/auditoria")
 async def org_auditoria(org: str, persona: uuid.UUID | None = None, accion: str | None = None,
-                        limite: int = Query(300, le=2000), ctx: Ctx = Depends(usuario_actual),
+                        limite: int = Query(300, ge=1, le=2000), ctx: Ctx = Depends(usuario_actual),
                         s: AsyncSession = Depends(get_session)) -> list[dict]:
     o = await resolver_org(s, org)
     rol = rol_en_org(ctx, o.id)
@@ -121,8 +121,8 @@ async def org_auditoria(org: str, persona: uuid.UUID | None = None, accion: str 
             q = q.where(Auditoria.persona_id == persona)
     else:
         # cuidador_principal y familiar vinculado: solo su persona (7.1)
-        propias = ({v.persona_id for v in ctx.vinculos.values() if v.organizacion_id == o.id} if rol == ROL_VINCULADO
-                   else {p.id for p in vivo.personas_de(o.id)})
+        propias = {p.id for p in vivo.personas_de(o.id)
+                   if rol != ROL_VINCULADO or p.id in ctx.vinculos and vivo.puede_auditar(ctx.usuario_id, p)}
         if persona:
             if persona not in propias:
                 raise prohibido("Solo puedes ver la auditoría de tu persona")
@@ -189,10 +189,11 @@ async def org_bitacora(org: str, desde: datetime | None = None, hasta: datetime 
                        estado: str | None = None, ctx: Ctx = Depends(usuario_actual),
                        s: AsyncSession = Depends(get_session)) -> dict:
     o = await resolver_org(s, org)
-    exigir(ctx, o.id, ROLES_ELEAM | {"cuidador_principal", "cuidador_secundario"})
+    rol = exigir(ctx, o.id, ROLES_ELEAM | {"cuidador_principal", "cuidador_secundario"})
     desde = desde or ahora() - timedelta(days=7)
     q = _filtro_alertas(select(Alerta).where(Alerta.organizacion_id == o.id), desde, hasta, regla, estado)
-    alertas = [vivo.alerta_dict(a) for a in (await s.execute(q.order_by(Alerta.abierta_en.desc()))).scalars()]
+    alertas = [d for a in (await s.execute(q.order_by(Alerta.abierta_en.desc()))).scalars()
+               if (d := vivo.alerta_para(rol, ctx.usuario_id, vivo.alerta_dict(a))) is not None]
     claves = ("consentimiento_version", "revocar", "trasladar", "trasladar_solicitud", "editar_plano", "escalar_alerta",
               "reabrir_alerta")
     hitos = (await s.execute(select(Auditoria).where(Auditoria.organizacion_id == o.id, Auditoria.accion.in_(claves),
@@ -217,7 +218,7 @@ async def org_bitacora(org: str, desde: datetime | None = None, hasta: datetime 
 async def org_bitacora_csv(org: str, desde: datetime | None = None, hasta: datetime | None = None,
                            regla: str | None = None, estado: str | None = None, ctx: Ctx = Depends(usuario_actual), s: AsyncSession = Depends(get_session)) -> StreamingResponse:
     o = await resolver_org(s, org)
-    exigir(ctx, o.id, ROLES_ELEAM | {"cuidador_principal"})
+    rol = exigir(ctx, o.id, ROLES_ELEAM | {"cuidador_principal"})
     q = _filtro_alertas(select(Alerta).where(Alerta.organizacion_id == o.id), desde, hasta, regla, estado)
     buf = io.StringIO()
     buf.write("﻿")  # Excel abre bien los acentos
@@ -226,10 +227,11 @@ async def org_bitacora_csv(org: str, desde: datetime | None = None, hasta: datet
                 "reconocida", "min_hasta_reconocer", "resuelta_por", "resuelta", "tipo_resolucion", "nota", "escalada"])
     for a in (await s.execute(q.order_by(Alerta.abierta_en))).scalars():
         p = vivo.personas.get(a.persona_id)
-        desde_a = datetime.fromisoformat(vivo.alerta_dict(a)["pide_atencion_desde"])
+        d = vivo.alerta_para(rol, ctx.usuario_id, vivo.alerta_dict(a)) or {}
+        desde_a = datetime.fromisoformat(d["pide_atencion_desde"])
         mins = round((a.reconocida_en - desde_a).total_seconds() / 60, 1) if a.reconocida_en else ""
-        w.writerow([_celda(x) for x in (_local(a.abierta_en), p.nombre_corto if p else "", p.habitacion if p else "", a.regla,
-                    REGLAS.get(a.regla, {}).get("titulo", a.regla), a.severidad, a.estado, a.zona or "",
+        w.writerow([_celda(x) for x in (_local(a.abierta_en), p.nombre_corto if p else "", d["habitacion"] or "", a.regla,
+                    REGLAS.get(a.regla, {}).get("titulo", a.regla), a.severidad, a.estado, d["zona"] or "",
                     vivo.usuarios.get(a.reconocida_por, "") if a.reconocida_por else "", _local(a.reconocida_en), mins,
                     vivo.usuarios.get(a.resuelta_por, "Sistema") if a.resuelta_en else "", _local(a.resuelta_en),
                     a.tipo_resolucion or "", a.nota_resolucion or "", _local(a.escalada_en))])
@@ -258,7 +260,8 @@ async def org_miembros(org: str, ctx: Ctx = Depends(usuario_actual), s: AsyncSes
                            "parentesco": v.parentesco, "conexion_familia_activa": v.conexion_familia_activa,
                            "recibe_criticas": v.recibe_criticas})
     inv = [{"id": str(i.id), "email": i.email, "nombre": i.nombre, "rol": i.rol, "estado": i.estado,
-            "creada_en": iso(i.creada_en)} for i in (await s.execute(select(Invitacion).where(Invitacion.organizacion_id == o.id)
+            "creada_en": iso(i.creada_en)} for i in (await s.execute(select(Invitacion).where(Invitacion.organizacion_id == o.id,
+                                                                             Invitacion.estado == "pendiente")
                                                                       .order_by(Invitacion.creada_en.desc()))).scalars()]
     limite = plan_cfg(o.plan).get("max_cuidadores")
     return {"miembros": miembros, "vinculados": vinculados, "invitaciones": inv, "max_cuidadores": limite}
@@ -270,7 +273,9 @@ async def invitar(org: str, body: InvitacionIn, ctx: Ctx = Depends(usuario_actua
     rol = exigir(ctx, o.id, INVITA, "Solo la dirección o el cuidador principal pueden invitar")
     if rol == "director" and body.rol not in ("familiar_vinculado", "cuidador"):
         raise HTTPException(422, "Desde la dirección puedes invitar a familiares o cuidadores.")
-    email = body.email.strip().lower()
+    if rol == "cuidador_principal" and body.rol not in ROLES_FAMILIA | {ROL_VINCULADO}:
+        raise HTTPException(422, "Ese rol es para el equipo de una residencia. Invita a un cuidador o a un familiar.")
+    email = body.email.lower()
     if not _EMAIL.fullmatch(email):
         raise HTTPException(422, "Revisa el correo: tiene que ser como nombre@correo.cl.")
     if body.persona_id is not None and (body.persona_id not in vivo.personas or vivo.personas[body.persona_id].org_id != o.id):
@@ -279,6 +284,12 @@ async def invitar(org: str, body: InvitacionIn, ctx: Ctx = Depends(usuario_actua
                                      Invitacion.persona_id == body.persona_id if body.persona_id else Invitacion.persona_id.is_(None))
     if (await s.execute(ya.limit(1))).first():
         raise HTTPException(409, "Ya hay una invitación pendiente para ese correo.")
+    miembro = select(Usuario.nombre).join(Membresia).where(Membresia.organizacion_id == o.id, Usuario.email == email)
+    if body.rol == ROL_VINCULADO and body.persona_id is not None:
+        miembro = select(Usuario.nombre).join(VinculoFamiliar, VinculoFamiliar.usuario_id == Usuario.id).where(
+            VinculoFamiliar.persona_id == body.persona_id, Usuario.email == email)
+    if (nombre := (await s.execute(miembro.limit(1))).scalar_one_or_none()) is not None:
+        raise HTTPException(409, f"{nombre} ya tiene acceso con ese correo.")
     if o.tipo == "FAMILIA":
         n = (await s.execute(select(func.count()).select_from(Membresia).where(Membresia.organizacion_id == o.id))).scalar_one()
         n += (await s.execute(select(func.count()).select_from(Invitacion).where(
@@ -293,6 +304,41 @@ async def invitar(org: str, body: InvitacionIn, ctx: Ctx = Depends(usuario_actua
                     organizacion_id=o.id, persona_id=body.persona_id, detalle={"email": i.email, "rol": i.rol}))
     await s.commit()
     return {"id": str(i.id), "estado": i.estado, "nota": "Demo: no se envía correo."}
+
+
+@router.delete("/orgs/{org}/invitaciones/{iid}")
+async def cancelar_invitacion(org: str, iid: uuid.UUID, ctx: Ctx = Depends(usuario_actual),
+                              s: AsyncSession = Depends(get_session)) -> dict:
+    o = await resolver_org(s, org)
+    exigir(ctx, o.id, INVITA, "Solo la dirección o el cuidador principal pueden cancelar invitaciones")
+    i = await s.get(Invitacion, iid)
+    if i is None or i.organizacion_id != o.id or i.estado != "pendiente":
+        raise HTTPException(404, "Esa invitación ya no está pendiente.")
+    i.estado = "cancelada"
+    s.add(Auditoria(ts=ahora(), actor=str(ctx.usuario_id), actor_nombre=ctx.nombre, accion="cancelar_invitacion",
+                    organizacion_id=o.id, persona_id=i.persona_id, detalle={"email": i.email, "rol": i.rol}))
+    await s.commit()
+    return {"id": str(i.id), "estado": i.estado}
+
+
+@router.delete("/orgs/{org}/miembros/{uid}")
+async def quitar_miembro(org: str, uid: uuid.UUID, ctx: Ctx = Depends(usuario_actual),
+                         s: AsyncSession = Depends(get_session)) -> dict:
+    """El cuidador principal le quita el acceso a otro cuidador de la familia (nunca a sí mismo ni a otro principal)."""
+    o = await resolver_org(s, org)
+    exigir(ctx, o.id, {"cuidador_principal"}, "Solo el cuidador principal puede quitar el acceso")
+    m = (await s.execute(select(Membresia).where(Membresia.organizacion_id == o.id, Membresia.usuario_id == uid))).scalar_one_or_none()
+    if m is None:
+        raise HTTPException(404, "Esa persona ya no tiene acceso.")
+    if m.rol != "cuidador_secundario":
+        raise HTTPException(422, "No se puede quitar al cuidador principal.")
+    await s.delete(m)
+    s.add(Auditoria(ts=ahora(), actor=str(ctx.usuario_id), actor_nombre=ctx.nombre, accion="quitar_acceso",
+                    organizacion_id=o.id, detalle={"nombre": vivo.usuarios.get(uid, ""), "rol": m.rol}))
+    await s.commit()
+    vivo.encolar(o.id, {"t": "_quitar_acceso", "usuario_id": str(uid)})
+    await vivo.emitir_pendientes()
+    return {"ok": True}
 
 
 @router.get("/orgs/{org}/traslados")

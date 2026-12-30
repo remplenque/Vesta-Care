@@ -170,6 +170,15 @@ class PersonaVivo:
         return self.dispositivo_id is not None and self.consentimiento_id is not None
 
     @property
+    def esperando(self) -> bool:
+        """El reloj ya está asignado pero todavía no manda nada: no sabemos si está bien."""
+        return self.monitoreado and self.ultima_senal is None
+
+    def pasos_de_hoy(self) -> int:
+        """`pasos_hoy` se pone en cero con el primer reporte del día; antes de ese reporte todavía es lo de ayer."""
+        return self.pasos_hoy if self.pasos_dia == ahora().astimezone(tz_local()).date() else 0
+
+    @property
     def nombre_corto(self) -> str:
         return f"{self.nombres.split()[0]} {self.apellidos.split()[0]}"
 
@@ -349,7 +358,7 @@ class EstadoVivo:
         ]
         for a in list(self.alertas.values()):
             if a["persona_id"] == str(pid):
-                a["organizacion_id"] = str(p.org_id)
+                a["organizacion_id"], a["habitacion"] = str(p.org_id), p.habitacion
 
     def limpiar_ubicacion(self, p: PersonaVivo) -> None:
         p.zona = p.lat = p.lon = p.precision_m = p.pos_ts = None
@@ -389,7 +398,7 @@ class EstadoVivo:
         sev = max((SEVERIDAD_ORDEN[a["severidad"]] for a in self.alertas_de_persona(p.id)), default=0)
         if sev >= 3:
             return "critica"
-        if p.sin_datos:
+        if p.sin_datos or p.esperando:
             return "sin_datos"
         if sev == 2:
             return "atencion"
@@ -419,10 +428,10 @@ class EstadoVivo:
             "precision_m": p.precision_m if ubic_ok else None, "pos_ts": iso(p.pos_ts) if ubic_ok else None,
             "fc": p.fc if vit_ok else None, "fc_ts": iso(p.fc_ts) if vit_ok else None,
             "spo2": p.spo2 if vit_ok else None, "spo2_ts": iso(p.spo2_ts) if vit_ok else None,
-            "pasos_hoy": p.pasos_hoy if act_ok else None,
+            "pasos_hoy": p.pasos_de_hoy() if act_ok else None,
             "sueno_min": p.sueno_min if vit_ok else None, "sueno_ts": iso(p.sueno_ts) if vit_ok else None,
             "bateria": p.bateria, "en_muneca": p.en_muneca, "ultima_senal": iso(p.ultima_senal),
-            "ultimo_dato": iso(p.ultimo_dato), "latencia_s": p.latencia_s, "sin_datos": p.sin_datos,
+            "ultimo_dato": iso(p.ultimo_dato), "latencia_s": p.latencia_s, "sin_datos": p.sin_datos or p.esperando,
             "datos_hasta": iso(p.ultima_senal - timedelta(seconds=p.latencia_s))
             if p.ultima_senal is not None and p.latencia_s is not None else None,
             "dispositivo": None if p.dispositivo_id is None else {
@@ -442,7 +451,8 @@ class EstadoVivo:
         return {
             "id": str(a.id), "persona_id": str(a.persona_id), "organizacion_id": str(a.organizacion_id),
             "persona_nombre": p.nombre_corto if p else None, "iniciales": p.iniciales if p else None,
-            "habitacion": p.habitacion if p else None,
+            # La pieza es de donde vive ahora: en el registro de una residencia anterior no corresponde.
+            "habitacion": p.habitacion if p and p.org_id == a.organizacion_id else None,
             "regla": a.regla, "titulo": REGLAS.get(a.regla, {}).get("titulo", a.regla), "severidad": a.severidad,
             "estado": a.estado, "abierta_en": iso(a.abierta_en),
             # Desde cuándo espera respuesta: cambia si la alerta empeora o se repite después de reconocida (D-047).
@@ -472,6 +482,10 @@ class EstadoVivo:
     def _representa(self, usuario_id: uuid.UUID, p: PersonaVivo) -> bool:
         return bool(p.representante) and p.representante.strip().lower() == self.usuarios.get(usuario_id, "").strip().lower()
 
+    def puede_auditar(self, usuario_id: uuid.UUID, p: PersonaVivo) -> bool:
+        """El familiar ve quién miró los datos si hoy se los comparten, o si representa a la persona (D-051)."""
+        return self.visible_para_vinculado(usuario_id, p) == "ok" or self._representa(usuario_id, p)
+
     def persona_para(self, rol: str, usuario_id: uuid.UUID, p: PersonaVivo) -> dict[str, Any] | None:
         if rol != ROL_VINCULADO:
             return self.persona_dict(p)
@@ -494,13 +508,13 @@ class EstadoVivo:
         return d
 
     def alerta_para(self, rol: str, usuario_id: uuid.UUID, a: dict[str, Any]) -> dict[str, Any] | None:
-        if rol != ROL_VINCULADO:
-            return a
         p = self.personas.get(uuid.UUID(a["persona_id"]))
+        if rol != ROL_VINCULADO:
+            # Sin permiso de ubicación tampoco se muestra la que quedó guardada en la alerta (D-048).
+            return a if p is None or "ubicacion" in p.alcances else {**a, "zona": None, "detalle": _sin_posicion(a)}
         if p is None or self.visible_para_vinculado(usuario_id, p) != "ok" or a["severidad"] != "critica":
             return None
-        return {**a, "zona": None, "habitacion": None, "detalle": {k: v for k, v in (a.get("detalle") or {}).items()
-                                                                  if k not in ("lat", "lon", "zona")}}
+        return {**a, "zona": None, "habitacion": None, "detalle": _sin_posicion(a)}
 
     def evento_para(self, rol: str, usuario_id: uuid.UUID, ev: dict[str, Any]) -> dict[str, Any] | None:
         if rol != ROL_VINCULADO:
@@ -548,6 +562,8 @@ class EstadoVivo:
             finales.append((org_id, msg, pid))
         finales.reverse()
         for org_id, msg, pid in finales:
+            if msg["t"] == "_quitar_acceso":
+                self._cerrar_conexiones(uuid.UUID(msg["usuario_id"]), org_id)
             if msg["t"].startswith("_"):  # mensajes internos entre instancias
                 continue
             for sub in list(self.suscriptores):
@@ -557,6 +573,14 @@ class EstadoVivo:
                 if out is not None:
                     with contextlib.suppress(asyncio.QueueFull):
                         sub.cola.put_nowait(out)
+
+    def _cerrar_conexiones(self, usuario_id: uuid.UUID, org_id: uuid.UUID | None) -> None:
+        """A quien le quitan el acceso se le corta también lo que ya tenía abierto (ver routers/ws.py)."""
+        for sub in list(self.suscriptores):
+            if sub.usuario_id == usuario_id and sub.org_id == org_id:
+                self.desuscribir(sub)
+                with contextlib.suppress(asyncio.QueueFull):
+                    sub.cola.put_nowait({"t": "_cerrar"})
 
     def _filtrar(self, sub: Suscriptor, msg: dict[str, Any], pid: uuid.UUID | None) -> dict[str, Any] | None:
         t = msg["t"]
@@ -687,6 +711,10 @@ class EstadoVivo:
                           "p95_s": round(orden[min(len(orden) - 1, int(len(orden) * 0.95))], 1),
                           "max_s": round(orden[-1], 1)}
         return out
+
+
+def _sin_posicion(a: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in (a.get("detalle") or {}).items() if k not in ("lat", "lon", "zona", "precision_m")}
 
 
 def _aware(t: datetime | None) -> datetime | None:

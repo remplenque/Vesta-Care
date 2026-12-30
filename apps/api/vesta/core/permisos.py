@@ -74,5 +74,5 @@ def puede(rol: str) -> dict[str, bool]:
         "invitar": rol in INVITA,
         "trasladar": rol == "cuidador_principal",
         "ver_auditoria": rol in ("director", "cuidador_principal", ROL_VINCULADO),
-        "exportar": rol in ROLES_ELEAM,
+        "exportar": rol in ROLES_ELEAM | {"cuidador_principal"},
     }

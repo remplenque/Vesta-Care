@@ -54,7 +54,10 @@ class HealthConnect:
                 raise AdaptadorError("cada record debe ser un objeto")
             rt = r.get("recordType")
             if rt == "HeartRateRecord":
-                for s in r.get("samples") or []:
+                samples = r.get("samples") or []
+                if not isinstance(samples, list) or not all(isinstance(s, dict) for s in samples):
+                    raise AdaptadorError("samples debe ser una lista de objetos")
+                for s in samples:
                     ts = a_datetime(s.get("time"))
                     add("vital", "fc", ts, "HR", s, valor=num(s.get("beatsPerMinute"), "beatsPerMinute"), unidad="bpm")
             elif rt == "OxygenSaturationRecord":

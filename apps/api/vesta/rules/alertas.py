@@ -6,6 +6,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
+from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..core.tiempo import ahora
@@ -101,6 +102,23 @@ async def notificar(s: AsyncSession, usuario_id: uuid.UUID, alerta_id: uuid.UUID
     s.add(n)
     vivo.notificar(usuario_id, {"id": str(n.id), "tipo": tipo, "titulo": titulo, "cuerpo": cuerpo,
                                 "alerta_id": str(alerta_id) if alerta_id else None, "creada_en": n.creada_en.isoformat()})
+
+
+RELOJ = ("R08_SIN_DATOS", "R09_BATERIA", "R10_FUERA_MUNECA_NOCHE")
+
+
+async def cerrar_del_reloj(s: AsyncSession, p: PersonaVivo, nota: str) -> None:
+    """Avisos sobre un reloj que ya no usa: nadie más los cerraría, porque ese reloj no vuelve a hablar por ella."""
+    for regla in RELOJ:
+        await auto_resolver(s, p, regla, nota)
+
+
+async def al_dia(s: AsyncSession, alerta: Alerta) -> None:
+    """Dentro del candado: se leyó antes de esperar el turno y otra persona pudo resolverla mientras tanto."""
+    await s.refresh(alerta)
+    if alerta.estado == "resuelta":
+        quien = vivo.usuarios.get(alerta.resuelta_por) if alerta.resuelta_por else None
+        raise HTTPException(409, f"{quien} ya resolvió esta alerta." if quien else "Esta alerta ya se cerró sola.")
 
 
 async def reconocer(s: AsyncSession, alerta: Alerta, usuario_id: uuid.UUID, nombre: str) -> dict[str, Any]:

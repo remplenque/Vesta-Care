@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..core.tiempo import ahora
 from ..live.estado import vivo
-from ..rules.alertas import notificar
+from ..rules.alertas import cerrar_del_reloj, notificar
 from .models import (
     Alerta,
     Auditoria,
@@ -51,6 +51,8 @@ async def nueva_version(s: AsyncSession, pid: uuid.UUID, otorgado_por: str, alca
         raise HTTPException(404, "Persona no encontrada")
     if otorgado_por == "representante" and not (representante and representante.get("nombre")):
         raise HTTPException(422, "Falta el nombre del representante")
+    if not alcances:
+        raise HTTPException(422, "Elige al menos un permiso. Para no compartir nada, retira el consentimiento.")
     t = ahora()
     todas = (await s.execute(select(Consentimiento).where(Consentimiento.persona_id == pid)
                              .order_by(Consentimiento.version.desc()))).scalars().all()
@@ -83,6 +85,8 @@ async def revocar(s: AsyncSession, c: Consentimiento, actor: str, actor_nombre: 
                         organizacion_id=p.organizacion_id if p else None, detalle={"version": c.version}))
         await s.flush()
         _aplicar_alcances(c.persona_id, None, set())
+        if (pv := vivo.personas.get(c.persona_id)) is not None:
+            await cerrar_del_reloj(s, pv, "Se retiró el consentimiento: ya no se monitorea")
 
 
 def _aplicar_alcances(pid: uuid.UUID, cid: uuid.UUID | None, alcances: set[str]) -> None:
@@ -98,6 +102,7 @@ def _aplicar_alcances(pid: uuid.UUID, cid: uuid.UUID | None, alcances: set[str])
     elif p.zona is None:
         p.zona = p.habitacion if vivo.orgs[p.org_id].es_eleam else "casa"
     vivo.encolar_persona(p)
+    vivo.encolar(p.org_id, {"t": "recargar", "motivo": "consentimiento"})  # las alertas en pantalla se filtran de nuevo
 
 
 # ----------------------------------------------------------------------------------------- traslado
@@ -125,14 +130,21 @@ async def solicitar_traslado(s: AsyncSession, pid: uuid.UUID, destino: Organizac
         await notificar(s, d, None, "traslado", f"Solicitud de ingreso: {p.nombres} {p.apellidos.split()[0]}",
                         f"{nombre} pide trasladar a {p.nombres} a {destino.nombre}.")
     await s.flush()
-    vivo.encolar(destino.id, {"t": "traslado", "accion": "pendiente", "traslado_id": str(tr.id)})
+    _avisar_traslado(tr)
     return tr
+
+
+def _avisar_traslado(tr: Traslado) -> None:
+    """A las dos partes: la residencia lo ve en su lista y la familia en su solicitud."""
+    for org_id in (tr.org_origen_id, tr.org_destino_id):
+        vivo.encolar(org_id, {"t": "traslado", "accion": tr.estado, "traslado_id": str(tr.id)})
 
 
 async def _exigir_pendiente(s: AsyncSession, tr: Traslado) -> None:
     await s.refresh(tr)  # se leyó antes del candado: pudo responderla otra persona
     if tr.estado != "pendiente":
-        raise HTTPException(409, "Otra persona ya respondió esta solicitud de traslado.")
+        raise HTTPException(409, "La familia retiró esta solicitud de traslado." if tr.estado == "retirado"
+                            else "Otra persona ya respondió esta solicitud de traslado.")
 
 
 def camas_libres(org_id: uuid.UUID) -> list[dict]:
@@ -153,7 +165,23 @@ async def rechazar_traslado(s: AsyncSession, tr: Traslado, usuario_id: uuid.UUID
     await notificar(s, tr.iniciado_por, None, "traslado", f"{destino.nombre} no aceptó el ingreso de {p.nombres}",
                     "Todo sigue igual en casa. Puedes conversarlo con la residencia o pedir otro traslado.")
     await s.flush()
-    vivo.encolar(tr.org_destino_id, {"t": "traslado", "accion": "rechazado", "traslado_id": str(tr.id)})
+    _avisar_traslado(tr)
+
+
+async def retirar_traslado(s: AsyncSession, tr: Traslado, usuario_id: uuid.UUID, nombre: str) -> None:
+    """La familia se arrepiente antes de que respondan."""
+    await _exigir_pendiente(s, tr)
+    t = ahora()
+    tr.estado, tr.resuelto_en, tr.resuelto_por = "retirado", t, usuario_id
+    p = await s.get(PersonaMayor, tr.persona_id)
+    assert p is not None
+    s.add(Auditoria(ts=t, actor=str(usuario_id), actor_nombre=nombre, accion="trasladar_retiro", persona_id=tr.persona_id,
+                    organizacion_id=tr.org_origen_id, detalle={"traslado_id": str(tr.id)}))
+    for d in vivo.directores.get(tr.org_destino_id, set()):
+        await notificar(s, d, None, "traslado", f"Ingreso cancelado: {p.nombres} {p.apellidos.split()[0]}",
+                        f"{nombre} retiró la solicitud. No tienes que hacer nada.")
+    await s.flush()
+    _avisar_traslado(tr)
 
 
 async def aceptar_traslado(s: AsyncSession, tr: Traslado, director_id: uuid.UUID, nombre: str,

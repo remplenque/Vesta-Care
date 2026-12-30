@@ -184,7 +184,7 @@ class GeneradorBase:
         _, fin_sueno, _ = gen.sueno_noche(p, t)
         if e.ultimo_lote and e.ultimo_lote < fin_sueno <= t:
             ini, fin, _ = gen.sueno_noche(p, t)
-            lote.setdefault("sueno", []).append((ini, fin))
+            lote["sueno"] = [(ini, fin)]  # se revisa en cada paso hasta que sale el lote: una noche, un registro
         if e.proximo_lote is None:
             e.ultimo_lote = t
             e.proximo_lote = t + timedelta(seconds=e.rng.uniform(c["lote_min"], c["lote_max"]))
