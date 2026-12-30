@@ -200,15 +200,15 @@ export function PersonaBloqueada({ p, slug, onActivar }: { p: Persona; slug: str
           </div>
         </div>
         <p className="mt-4 text-body text-muted">
-          {nombre} no autorizó compartir sus datos con la familia. Es su decisión y la respetamos. Si crees que cambió de opinión, conversa con la residencia.
+          {p.es_representante
+            ? `Ahora no hay un permiso vigente para ver los datos de ${nombre}. Como su representante, puedes volver a otorgarlo cuando quieras.`
+            : `No hay autorización para compartir los datos de ${nombre} con la familia. Es una decisión suya o de su representante, y la respetamos. Si crees que cambió, conversa con la residencia.`}
         </p>
-        <p className="mt-2 text-body text-muted">
-          Si eres su representante, puedes{" "}
-          <Link href={`/familia/${slug}/consentimiento`} className="font-medium text-accent-700 underline">
-            revisar el consentimiento
-          </Link>
-          .
-        </p>
+        {p.es_representante && (
+          <Button asChild size="lg" className="mt-5 max-sm:w-full">
+            <Link href={`/familia/${slug}/consentimiento`}>Revisar el permiso</Link>
+          </Button>
+        )}
       </section>
     );
   return (

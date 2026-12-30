@@ -56,6 +56,12 @@ def iso(t: datetime | None) -> str | None:
     return t.isoformat() if t else None
 
 
+def _desde_en_org(p: PersonaMayor) -> datetime | None:
+    """Desde cuándo vive donde vive. `vuelve_en` lo pone el escenario S10, que la devuelve a su casa sin tocar la historia."""
+    h = next((h for h in p.historial_organizaciones or [] if h.get("hasta") is None), None)
+    return datetime.fromisoformat(h.get("vuelve_en") or h["desde"]) if h else None
+
+
 @dataclass
 class OrgInfo:
     id: uuid.UUID
@@ -124,6 +130,8 @@ class PersonaVivo:
     # consentimiento vigente
     consentimiento_id: uuid.UUID | None = None
     alcances: set[str] = field(default_factory=set)
+    representante: str | None = None  # nombre de quien representa según la última versión, aunque esté revocada
+    en_org_desde: datetime | None = None  # las posiciones de antes son de otro lugar: no dicen si está aquí
     # dinámico
     zona: str | None = None
     lat: float | None = None
@@ -233,6 +241,7 @@ class EstadoVivo:
                 id=p.id, org_id=p.organizacion_id, ref=p.ref_demo, nombres=p.nombres, apellidos=p.apellidos, edad=p.edad,
                 habitacion=p.habitacion_id, cama=p.cama, movilidad=p.movilidad, flags=list(p.flags_cuidado or []),
                 umbrales_override=p.umbrales_override, iniciales=p.foto_avatar,
+                en_org_desde=_desde_en_org(p),
             )
         for d in (await s.execute(select(Dispositivo))).scalars():
             self.dispositivos[(d.fuente, d.id_externo)] = (d.id, d.persona_id)
@@ -246,14 +255,20 @@ class EstadoVivo:
             p = self.personas.get(c.persona_id)
             if p:
                 p.consentimiento_id, p.alcances = c.id, set(c.alcances)
+        for pid, rep in (await s.execute(select(Consentimiento.persona_id, Consentimiento.representante)
+                                         .order_by(Consentimiento.version))).all():
+            if pid in self.personas:
+                self.personas[pid].representante = (rep or {}).get("nombre")
         for p in self.personas.values():
             await self._cargar_dinamico(s, p)
         for a in (await s.execute(select(Alerta).where(Alerta.estado != "resuelta"))).scalars():
             self.alertas[a.id] = self.alerta_dict(a)
         self.cargado = True
 
-    async def _ultimo(self, s: AsyncSession, pid: uuid.UUID, *subtipos: str) -> Evento | None:
+    async def _ultimo(self, s: AsyncSession, pid: uuid.UUID, *subtipos: str, desde: datetime | None = None) -> Evento | None:
         q = select(Evento).where(Evento.persona_id == pid, Evento.subtipo.in_(subtipos)).order_by(Evento.ts.desc()).limit(1)
+        if desde is not None:
+            q = q.where(Evento.ts >= desde)
         return (await s.execute(q)).scalar_one_or_none()
 
     async def _cargar_dinamico(self, s: AsyncSession, p: PersonaVivo) -> None:
@@ -265,7 +280,7 @@ class EstadoVivo:
             p.spo2, p.spo2_ts = e.valor, e.ts
         if e := await self._ultimo(s, p.id, "sueno_min"):
             p.sueno_min, p.sueno_ts = e.valor, e.ts
-        if e := await self._ultimo(s, p.id, "gps", "zona_beacon", "entra_geocerca", "sale_geocerca"):
+        if e := await self._ultimo(s, p.id, "gps", "zona_beacon", "entra_geocerca", "sale_geocerca", desde=p.en_org_desde):
             p.zona, p.lat, p.lon, p.precision_m, p.pos_ts = e.zona, e.lat, e.lon, e.precision_m, e.ts
             org = self.orgs[p.org_id]
             if e.lat is not None and e.lon is not None:
@@ -313,6 +328,7 @@ class EstadoVivo:
             id=p0.id, org_id=p0.organizacion_id, ref=p0.ref_demo, nombres=p0.nombres, apellidos=p0.apellidos,
             edad=p0.edad, habitacion=p0.habitacion_id, cama=p0.cama, movilidad=p0.movilidad,
             flags=list(p0.flags_cuidado or []), umbrales_override=p0.umbrales_override, iniciales=p0.foto_avatar,
+            en_org_desde=_desde_en_org(p0), representante=self.personas[pid].representante if pid in self.personas else None,
         )
         p = self.personas[pid]
         self.dispositivos = {k: v for k, v in self.dispositivos.items() if v[1] != pid}
@@ -453,6 +469,9 @@ class EstadoVivo:
             return "sin_permiso"
         return "ok"
 
+    def _representa(self, usuario_id: uuid.UUID, p: PersonaVivo) -> bool:
+        return bool(p.representante) and p.representante.strip().lower() == self.usuarios.get(usuario_id, "").strip().lower()
+
     def persona_para(self, rol: str, usuario_id: uuid.UUID, p: PersonaVivo) -> dict[str, Any] | None:
         if rol != ROL_VINCULADO:
             return self.persona_dict(p)
@@ -463,7 +482,8 @@ class EstadoVivo:
         if vis != "ok":
             return {"id": str(p.id), "organizacion_id": str(p.org_id), "org_slug": org.slug, "org_tipo": org.tipo,
                     "org_nombre": org.nombre, "nombres": p.nombres, "apellidos": p.apellidos, "nombre_corto": p.nombre_corto,
-                    "iniciales": p.iniciales, "edad": p.edad, "bloqueo": vis, "estado": None}
+                    "iniciales": p.iniciales, "edad": p.edad, "bloqueo": vis, "estado": None,
+                    "es_representante": self._representa(usuario_id, p)}
         d = self.persona_dict(p)
         for k in ("zona", "lat", "lon", "precision_m", "pos_ts", "habitacion", "cama", "afuera_desde"):
             d[k] = None

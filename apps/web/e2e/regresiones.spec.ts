@@ -126,7 +126,8 @@ test.describe("regresiones", () => {
     const { vigente } = await (await request.get(`/api/personas/${sergio.id}/consentimientos`, { headers: auth })).json();
     expect((await request.post(`/api/consentimientos/${vigente.id}/revocar`, { headers: auth })).ok()).toBeTruthy();
     await entrar(page, "claudia@familia.demo", `/familia/${AROMOS}/hoy`);
-    await page.getByRole("link", { name: "revisar el consentimiento" }).click();
+    await expect(page.getByText(/Como su representante, puedes volver a otorgarlo/)).toBeVisible();
+    await page.getByRole("link", { name: "Revisar el permiso" }).click();
     await expect(page.getByRole("button", { name: "Siguiente" })).toBeVisible();
   });
 });

@@ -16,7 +16,7 @@ export function MenuContenido({ className, children, ...props }: ComponentProps<
         sideOffset={8}
         collisionPadding={12}
         className={cn(
-          "vidrio-flotante z-50 w-[min(300px,calc(100vw-24px))] origin-[var(--radix-dropdown-menu-content-transform-origin)] animate-aparece rounded-lg border border-border-strong p-1.5 shadow-2 focus:outline-none",
+          "vidrio-flotante vidrio-grueso flota z-50 w-[min(300px,calc(100vw-24px))] origin-[var(--radix-dropdown-menu-content-transform-origin)] animate-aparece rounded-lg border border-border-strong p-1.5 data-[state=closed]:animate-se-va focus:outline-none",
           className,
         )}
         {...props}

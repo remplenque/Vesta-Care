@@ -12,6 +12,7 @@ import { useVivo } from "@/lib/vivo";
 import { Logotipo } from "@/components/marca/marca";
 import { EnVivo } from "@/components/vesta/sync-indicator";
 import { Menu, MenuContenido, MenuDisparador, MenuEtiqueta, MenuGrupoRadio, MenuItem, MenuItemRadio, MenuSeparador } from "@/components/ui/menu";
+import { Lente } from "@/components/ui/lente";
 import { Notificaciones } from "./notificaciones";
 import { TemaBoton } from "./tema-boton";
 import { useTituloDocumento } from "./guardia";
@@ -39,22 +40,23 @@ export function ShellEleam({ slug, children }: { slug: string; children: ReactNo
   const ahora = useAhora(1000);
 
   const pestanas = (movil: boolean) => (
-    <nav aria-label="Secciones" className={cn(movil ? "px-3 pb-2 lg:hidden" : "hidden lg:block")}>
-      <ul className={cn(movil ? "grid grid-cols-3 gap-1" : "flex items-center gap-1 rounded-full border border-border bg-campo p-1")}>
+    <nav aria-label="Secciones" className={cn(movil ? "@container px-3 pb-2 lg:hidden" : "hidden lg:block")}>
+      <ul className={cn("vidrio-flotante capsula rounded-full border border-border p-1", movil ? "flex" : "flex items-center gap-0.5")}>
+        <Lente enLista arrastrable className="bg-accent-500 shadow-acento" />
         {NAV.map(({ ruta, texto, icono: Icono }) => {
           const activa = path?.startsWith(`/eleam/${slug}/${ruta}`);
           return (
-            <li key={ruta} className="min-w-0">
+            <li key={ruta} className={cn("min-w-0", movil && "flex-auto")}>
               <Link
                 href={`/eleam/${slug}/${ruta}`}
                 aria-current={activa ? "page" : undefined}
                 className={cn(
-                  "relative flex items-center justify-center gap-2 rounded-full font-semibold transition-[background-color,color,box-shadow] duration-[var(--dur)] ease-resorte focus-visible:shadow-focus focus-visible:outline-none",
-                  movil ? "h-11 text-small" : "h-9 px-4 text-small",
-                  activa ? "bg-accent-500 text-on-accent shadow-acento" : "text-muted hover:bg-surface-2 hover:text-text",
+                  "relative z-[1] flex items-center justify-center gap-2 rounded-full font-semibold transition-colors duration-[var(--dur)] ease-resorte focus-visible:shadow-focus focus-visible:outline-none",
+                  movil ? "h-11 px-1.5 text-small" : "h-10 px-5 text-small",
+                  activa ? "text-on-accent" : "text-muted hover:text-text",
                 )}
               >
-                <Icono aria-hidden className="size-4 shrink-0 stroke-[2] max-[380px]:hidden" />
+                <Icono aria-hidden className={cn("size-4 shrink-0 stroke-[2]", movil && "hidden @min-[22rem]:block")} />
                 {texto}
                 {ruta === "turno" && abiertas > 0 && (
                   <span
@@ -77,11 +79,13 @@ export function ShellEleam({ slug, children }: { slug: string; children: ReactNo
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="vidrio-flotante sin-filo sticky top-0 z-40 border-b border-border">
+      <header className="barra">
+        <div className="@container">
         <div className="grid h-14 grid-cols-[1fr_auto] items-center gap-3 px-3 sm:px-5 lg:h-16 lg:grid-cols-[1fr_auto_1fr]">
-          <div className="flex min-w-0 items-center gap-4">
-            <Link href={`/eleam/${slug}/turno`} aria-label="Vesta Care, turno" className="inline-flex min-h-11 shrink-0 items-center rounded-md">
-              <Logotipo tamano="sm" />
+          <div className="vidrio-flotante capsula flex h-12 min-w-0 items-center gap-4 justify-self-start rounded-full border border-border px-4">
+            <Link href={`/eleam/${slug}/turno`} aria-label="Vesta Care, turno" className="inline-flex min-h-11 shrink-0 items-center rounded-full">
+              {/* Con una urgencia y poco ancho (o letra grande) queda solo el símbolo: la píldora urgente manda. */}
+              <Logotipo tamano="sm" className={urgentes > 0 ? "[&>span]:hidden @min-[23rem]:[&>span]:inline" : undefined} />
             </Link>
             <div className="hidden items-center gap-3 xl:flex">
               <span aria-hidden className="h-6 w-px bg-border" />
@@ -92,11 +96,11 @@ export function ShellEleam({ slug, children }: { slug: string; children: ReactNo
             </div>
           </div>
           {pestanas(false)}
-          <div className="flex items-center justify-end gap-1 sm:gap-2">
+          <div className="vidrio-flotante capsula flex h-12 items-center gap-1 justify-self-end rounded-full border border-border px-0.5 sm:gap-1.5">
             {urgentes > 0 ? (
               <Link
                 href={`/eleam/${slug}/turno`}
-                className="inline-flex h-9 animate-aparece items-center gap-2 rounded-full bg-crit-bg px-3 text-small font-bold text-crit shadow-crit max-sm:h-11"
+                className="cede ml-1 inline-flex h-9 animate-aparece items-center gap-2 whitespace-nowrap rounded-full bg-crit-bg px-3 text-small font-bold text-crit max-sm:ml-0 max-sm:h-11"
               >
                 <span className="relative grid size-2 place-items-center">
                   <span aria-hidden className="pulso-fijo absolute size-2 animate-pulso rounded-full bg-crit-dot" />
@@ -105,7 +109,7 @@ export function ShellEleam({ slug, children }: { slug: string; children: ReactNo
                 {urgentes} urgente{urgentes > 1 ? "s" : ""}
               </Link>
             ) : (
-              <span className="hidden text-small text-muted 2xl:inline">
+              <span className="ml-3 hidden text-small text-muted 2xl:inline">
                 {abiertas ? `${abiertas} alerta${abiertas > 1 ? "s" : ""} abierta${abiertas > 1 ? "s" : ""}` : "Sin alertas abiertas"}
               </span>
             )}
@@ -113,6 +117,7 @@ export function ShellEleam({ slug, children }: { slug: string; children: ReactNo
             <Notificaciones />
             <MenuPerfil slug={slug} />
           </div>
+        </div>
         </div>
         {pestanas(true)}
       </header>

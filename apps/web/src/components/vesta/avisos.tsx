@@ -6,13 +6,13 @@ import { useAvisos } from "@/lib/avisos";
 export function Avisos() {
   const { lista, quitar } = useAvisos();
   return (
-    <div aria-live="polite" className="pointer-events-none fixed bottom-4 right-4 z-[70] flex w-[min(380px,calc(100vw-32px))] flex-col gap-2">
+    <div aria-live="polite" className="pointer-events-none fixed bottom-4 right-4 max-sm:bottom-[calc(96px+env(safe-area-inset-bottom))] z-[70] flex w-[min(380px,calc(100vw-32px))] flex-col gap-2">
       {lista.map((a) => {
         const Icono = a.tono === "error" ? CircleAlert : a.tono === "info" ? Info : Check;
         return (
           <div
             key={a.id}
-            className="vidrio-flotante pointer-events-auto flex animate-aparece items-start gap-3 rounded-lg border border-border-strong px-4 py-3 shadow-2"
+            className="vidrio-flotante vidrio-grueso flota pointer-events-auto flex animate-aparece items-start gap-3 rounded-lg border border-border-strong px-4 py-3"
           >
             <Icono
               aria-hidden

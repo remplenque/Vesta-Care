@@ -40,7 +40,9 @@ través); lo que lee three.js es **hex opaco** (`--gemelo-*`, `--zona-*`), porqu
 | Token | Valor | Uso |
 |---|---|---|
 | `--bg` (`bg-bg`) | rgba(20,48,39,.66) | Panel / tarjeta (`.vidrio`) |
-| `--vidrio-flotante` | rgba(16,40,32,.84) | Barras, diálogos, menús, popovers (`.vidrio-flotante`, con desenfoque) |
+| `--vidrio-flotante` | rgba(16,40,32,.74) | Vidrio fino: cápsulas de la barra y dock, con desenfoque |
+| `--vidrio-grueso` | rgba(16,40,32,.93) | Vidrio grueso: diálogos, menús, popovers, avisos y el panel sobre el gemelo |
+| `--canto` | sombras interiores | Luz en el canto de lo que flota (`.capsula`, `.flota`) |
 | `--surface` | blanco .035 | Pozo sutil dentro de un panel |
 | `--surface-2` | blanco .06 | Hover de controles neutros, celdas |
 | `--campo` (`bg-campo`) | negro .28 | Fondo de inputs y pistas de segmented: se lee hundido |
@@ -127,7 +129,7 @@ Mismo nombre de token, otro valor: ningún componente sabe en qué tema está (s
 | Token | Claro | Nota |
 |---|---|---|
 | `--fondo-0` / `--fondo-1` | #F6FAF7 / #EDF5EF | Aurora en verdes claros, más suave |
-| `--bg` / `--vidrio-flotante` | blanco .76 / .84 | Superficies, bordes y velo en verde `rgba(16,72,48,…)` |
+| `--bg` / `--vidrio-flotante` / `--vidrio-grueso` | blanco .76 / .70 / .92 | Superficies, bordes y velo en verde `rgba(16,72,48,…)` |
 | `--text` / `--text-muted` / `--text-subtle` | #0B241A / #3B5A4C / #4B695C | |
 | `--accent-500` / `-600` / `-700` | #1F7A4D / #186A42 / #135C37 | `--on-accent` pasa a blanco; `--accent-300` #86C79F |
 | `--ok` · `--warn` · `--crit` · `--nodata` · `--info` | #17704A · #855000 · #B0241C · #52625B · #0A6284 | Puntos: #1C9459 · #B87A00 · #DC3F36 |
@@ -166,14 +168,18 @@ Títulos con tracking −0,02 a −0,03 em y `text-wrap: balance`. El logotipo e
 |---|---|---|
 | `--radius-sm` / `--radius` / `--radius-lg` / `--radius-xl` | 10 / 14 / 20 / 28 px | Chips / botones e inputs / tarjetas / paneles grandes |
 | `.vidrio` | tinte + reflejo al puntero + filo `::after` | Toda tarjeta o panel (sin desenfoque: barato) |
-| `.vidrio-flotante` | `backdrop-filter: blur(22px) saturate(150%)` | **Solo** lo que flota: barras, diálogos, menús, popovers, tooltips, dock de Familia |
+| `.vidrio-flotante` | Tinte fino + `blur(10px) saturate(180%)` | **Solo** lo que flota. Siempre acompañado de una de las siguientes |
+| `.vidrio-flotante.capsula` | Píldora con `blur(20px) saturate(190%)` en una capa que sobresale 64 px y se recorta (sin ella, Chromium deja leer el texto de abajo cerca del borde) | Barra superior, dock |
+| `.vidrio-flotante.vidrio-grueso.flota` | Casi opaco + sombra profunda | Diálogos, menús, popovers, tooltips, avisos |
+| `.barra` | Velo que desvanece lo que pasa por debajo, sin línea de borde | Cabeceras |
+| `.lente` | Gota que marca lo elegido (`components/ui/lente.tsx`) | Navegación y controles segmentados |
 | `.sin-filo` | oculta el filo | Barras de borde recto (cabeceras) |
 | `--shadow-1` / `--shadow-2` | brillo interior arriba + sombra profunda | Reposo / flotantes |
 | `--resplandor-acento` (`shadow-acento`) | anillo + halo lima | Hover del primario, tarjeta elegida |
 | `--resplandor-crit` (`shadow-crit`) | anillo + halo coral | Alerta urgente sin reconocer, píldora "1 urgente" |
 | `--shadow-focus` | anillo 2 px `--fondo-0` + 2 px `--accent-500` | **Todo** foco visible (`focus-visible:shadow-focus`) |
 | `--ease` | cubic-bezier(0.2, 0.8, 0.2, 1) | Transiciones de color |
-| `--ease-resorte` (`ease-resorte`) | `linear()` con rebote de 7 % | Entradas, botones (`active:scale-[0.97]`), diálogos |
+| `--ease-resorte` (`ease-resorte`) | `linear()` con amortiguación crítica, sin rebote | Entradas, botones (se hunden en 80 ms, vuelven con el resorte), diálogos. Los gestos usan `lib/resorte.ts`, que parte del valor en pantalla y conserva la velocidad; rebota solo lo que se lanza con el dedo |
 | `--dur-fast` / `--dur` / `--dur-slow` | 120 / 220 / 380 ms | Hover / estado / entrada de paneles |
 | `.elevable` | sube 2 px y aclara el borde al hover | Tarjetas que son un enlace o un botón |
 | `.escalonado` | hijos entran en cascada (40 ms) | Listas de tarjetas |
@@ -216,7 +222,7 @@ Todos en `apps/web/src/components`. Variantes y estados visibles en `/_sistema`.
 | `Button` | `variant`: primary · secondary · ghost · danger-soft · link. `size`: sm (36, 44 en `max-sm`) · md (44) · lg (52) · icon (44) · icon-sm (36, 44 en `max-sm`). `loading`, `asChild` | default, hover (primario: `accent-600` + `shadow-acento`), active (`scale(0.97)` con resorte), focus (anillo), disabled (40 %), loading (spinner, `aria-busy`, deshabilitado) | Primario = lima con `text-on-accent`. Un solo `primary` por vista; en listas de acciones repetidas (escenarios del simulador) se usa `secondary`. Familia usa `lg` para la acción principal. Ícono solo → `aria-label` |
 | `Input`, `Textarea`, `Select` | — | `bg-campo` (hundido); default, hover (`accent-300`), focus (anillo), `aria-invalid` (borde `--crit`), disabled | Siempre dentro de `Campo` |
 | `Campo` | `etiqueta`, `ayuda`, `error` | — | Render prop que entrega `id`, `aria-describedby` y `aria-invalid` al control |
-| `Dialog` / `DialogContent` | `titulo`, `descripcion`, `lateral` (panel derecho, `max-w-md`) | abierto (centrado: `aparece-centro` con resorte), cerrando | `vidrio-flotante` sobre `bg-velo` con desenfoque leve. Foco atrapado; Escape cierra; devuelve el foco al origen (D-028) |
+| `Dialog` / `DialogContent` | `titulo`, `descripcion`, `lateral` (panel derecho, `max-w-md`) | abierto (centrado: `animate-aparece`; en teléfono es una hoja que sale desde abajo y se baja con el dedo desde el encabezado), cerrando | `vidrio-grueso` sobre `bg-velo` con desenfoque leve. Foco atrapado; Escape cierra; devuelve el foco al origen (D-028) |
 | `Segmented` | `opciones {valor, texto, titulo}`, `etiqueta`, `tamano` sm · md | pista `bg-campo`; seleccionado `bg-accent-100` + texto `accent-700` + anillo interior `accent-200`; hover, focus | `ToggleGroup` de Radix: un solo valor, flechas para moverse, `aria-label` obligatorio |
 | `Switch` | — | on, off, focus, disabled | Siempre con etiqueta visible |
 | `Tip` | `texto`, `lado` | — | `vidrio-flotante`. Aparece a los 300 ms; nunca guarda información que no esté en otro lado |
@@ -275,7 +281,7 @@ Todos en `apps/web/src/components`. Variantes y estados visibles en `/_sistema`.
 
 ### Shells (`components/shell`)
 
-- **ELEAM (D-041):** sin barra lateral. Una barra superior `vidrio-flotante` con tres vistas en una píldora
+- **ELEAM (D-041):** sin barra lateral. Una barra superior de cápsulas de vidrio con tres vistas en una píldora
   (Turno · Residentes · Dispositivos; la activa en acento sólido; Turno lleva el conteo de alertas abiertas), "En vivo"
   y la hora virtual, la píldora "N urgente" con `shadow-crit`, `TemaBoton`, la campana y el **menú del perfil**: avatar
   con iniciales → nombre, rol y turno; chip con la residencia y su plan; "Mi perfil y plan"; "Registros" (bitácora,
@@ -290,7 +296,7 @@ Todos en `apps/web/src/components`. Variantes y estados visibles en `/_sistema`.
   Registros y al simulador, y "Plan de la residencia" con `PlanesVista` (`/planes` redirige a `/perfil#planes`).
 - **Transiciones de página:** `template.tsx` envuelve cada ruta de ELEAM y Familia en `animate-pagina`.
 - **Familia:** barra superior con logotipo y campana; en el teléfono, pestañas Hoy · Alertas · Círculo · Ajustes en un
-  dock flotante de vidrio (`rounded-xl`, respeta `safe-area-inset-bottom`), con el ícono activo en una píldora lima.
+  dock flotante de vidrio (píldora, respeta `safe-area-inset-bottom`), con la sección activa bajo una gota de vidrio que se puede arrastrar.
 
 ---
 

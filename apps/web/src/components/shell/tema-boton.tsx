@@ -15,7 +15,7 @@ export function TemaBoton({ className }: { className?: string }) {
       aria-label={destino === "oscuro" ? "Cambiar a modo oscuro" : "Cambiar a modo claro"}
       title={destino === "oscuro" ? "Modo oscuro" : "Modo claro"}
       className={cn(
-        "grid size-11 place-items-center rounded-md text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:shadow-focus focus-visible:outline-none",
+        "cede grid size-11 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-text focus-visible:shadow-focus focus-visible:outline-none",
         className,
       )}
     >

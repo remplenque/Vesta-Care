@@ -39,7 +39,7 @@ export function Logotipo({ className, tamano = "md" }: { className?: string; tam
       <Isotipo className={tamano === "xl" ? "size-20" : tamano === "lg" ? "size-11" : tamano === "sm" ? "size-7" : "size-8"} />
       <span
         className={cn(
-          "font-display font-extrabold leading-none tracking-[-0.03em]",
+          "whitespace-nowrap font-display font-extrabold leading-none tracking-[-0.03em]",
           tamano === "xl" ? "text-[64px]" : tamano === "lg" ? "text-[34px]" : tamano === "sm" ? "text-[19px]" : "text-[23px]",
         )}
       >

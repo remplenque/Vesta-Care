@@ -9,6 +9,7 @@ import type { Alerta, Plano } from "@/lib/tipos";
 import { AlertQueue } from "@/components/vesta/alertas";
 import { ResidentStrip } from "@/components/vesta/resident-strip";
 import { EmptyState } from "@/components/vesta/empty-state";
+import { Lente } from "@/components/ui/lente";
 import { Segmented } from "@/components/ui/segmented";
 import { nombreZona, REGLA } from "@/lib/formato";
 import { ConsentBanner } from "@/components/vesta/consent";
@@ -167,7 +168,8 @@ export function Turno({ slug, panelInicial = "alertas" }: { slug: string; panelI
           }}
           className="vidrio flex min-h-0 flex-col rounded-xl border border-border bg-bg p-4 shadow-1 max-lg:order-first"
         >
-          <Tabs.List aria-label="Panel del turno" className="mb-3 grid grid-cols-2 gap-1 rounded-full border border-border bg-campo p-1">
+          <Tabs.List aria-label="Panel del turno" className="relative mb-3 grid grid-cols-2 gap-1 rounded-full border border-border bg-campo p-1">
+            <Lente className="bg-accent-500 shadow-acento" />
             {([
               { valor: "alertas", texto: "Alertas", icono: BellRing },
               { valor: "plano", texto: "Plano", icono: SquareDashed },
@@ -175,7 +177,7 @@ export function Turno({ slug, panelInicial = "alertas" }: { slug: string; panelI
               <Tabs.Trigger
                 key={valor}
                 value={valor}
-                className="flex h-9 items-center justify-center gap-2 rounded-full text-small font-semibold text-muted transition-[background-color,color,box-shadow] duration-[var(--dur)] ease-resorte hover:text-text focus-visible:shadow-focus focus-visible:outline-none data-[state=active]:bg-accent-500 data-[state=active]:text-on-accent data-[state=active]:shadow-acento max-sm:h-11"
+                className="relative z-[1] flex h-9 items-center justify-center gap-2 rounded-full text-small font-semibold text-muted transition-colors duration-[var(--dur)] ease-resorte hover:text-text focus-visible:shadow-focus focus-visible:outline-none data-[state=active]:text-on-accent max-sm:h-11"
               >
                 <I aria-hidden className="size-4 stroke-[2]" />
                 {texto}

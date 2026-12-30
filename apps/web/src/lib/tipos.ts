@@ -147,6 +147,8 @@ export interface Persona {
   alerta_principal?: string | null;
   capacidades?: Record<string, Capacidad>;
   bloqueo?: "conexion_inactiva" | "sin_permiso";
+  /** Solo con `bloqueo`: quien mira es su representante y puede volver a otorgar el permiso. */
+  es_representante?: boolean;
 }
 
 export interface Alerta {

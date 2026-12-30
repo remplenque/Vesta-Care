@@ -19,7 +19,9 @@
 
   /* Superficies de vidrio */
   --bg: rgba(20, 48, 39, 0.66); /* panel / tarjeta */
-  --vidrio-flotante: rgba(16, 40, 32, 0.84); /* barras, diálogos, menús: con desenfoque de fondo */
+  --vidrio-flotante: rgba(16, 40, 32, 0.74); /* barras, cápsulas, dock: vidrio fino, con desenfoque de fondo */
+  --vidrio-grueso: rgba(16, 40, 32, 0.93); /* diálogos, menús, avisos: superficie grande o con mucho texto */
+  --canto: inset 0 1px 0.5px rgba(255, 255, 255, 0.28), inset 0 -1px 0.5px rgba(255, 255, 255, 0.08), inset 0 0 14px rgba(255, 255, 255, 0.05); /* luz en el canto del vidrio */
   --surface: rgba(255, 255, 255, 0.035); /* pozo sutil dentro de un panel */
   --surface-2: rgba(255, 255, 255, 0.06); /* hover / inset */
   --campo: rgba(0, 0, 0, 0.28); /* fondo de campos de texto: más oscuro que el panel, se lee como hundido */
@@ -136,9 +138,9 @@
   --resplandor-acento: 0 0 0 1px rgba(189, 242, 107, 0.35), 0 10px 30px -10px rgba(189, 242, 107, 0.55);
   --resplandor-crit: 0 0 0 1px rgba(255, 94, 87, 0.55), 0 16px 40px -14px rgba(255, 94, 87, 0.6);
 
-  /* Movimiento: salida rápida, llegada suave; el resorte da el "rebote" del vidrio líquido */
+  /* Movimiento: salida rápida, llegada suave; el resorte llega sin pasarse (rebota solo lo que se lanza con el dedo: lib/resorte.ts) */
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --ease-resorte: linear(0, 0.13 6%, 0.48 15%, 0.82 25%, 1.02 36%, 1.07 44%, 1.04 54%, 0.99 70%, 1);
+  --ease-resorte: linear(0, 0.174, 0.443, 0.658, 0.802, 0.889, 0.94, 0.968, 0.984, 0.992, 0.997, 0.999, 1);
   --dur-fast: 120ms;
   --dur: 220ms;
   --dur-slow: 380ms;
@@ -159,7 +161,9 @@
   --aurora-alerta: rgba(240, 80, 70, 0.14);
 
   --bg: rgba(255, 255, 255, 0.76);
-  --vidrio-flotante: rgba(255, 255, 255, 0.84);
+  --vidrio-flotante: rgba(255, 255, 255, 0.7);
+  --vidrio-grueso: rgba(255, 255, 255, 0.92);
+  --canto: inset 0 1px 0.5px rgba(255, 255, 255, 1), inset 0 -1px 0.5px rgba(16, 72, 48, 0.1), inset 0 0 14px rgba(255, 255, 255, 0.6);
   --surface: rgba(16, 72, 48, 0.035);
   --surface-2: rgba(16, 72, 48, 0.065);
   --campo: rgba(255, 255, 255, 0.92);
@@ -305,29 +309,38 @@
   --font-display: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-atkinson-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
 
-  /* Escala tipográfica */
-  --text-display: 38px;
-  --text-display--line-height: 44px;
-  --text-h1: 30px;
-  --text-h1--line-height: 36px;
-  --text-h2: 22px;
-  --text-h2--line-height: 30px;
-  --text-h3: 18px;
-  --text-h3--line-height: 26px;
-  --text-body: 16px;
-  --text-body--line-height: 24px;
-  --text-small: 14px;
-  --text-small--line-height: 20px;
-  --text-caption: 13px;
-  --text-caption--line-height: 18px;
-  --text-metric: 34px;
-  --text-metric--line-height: 38px;
+  /* Escala tipográfica. En rem: si la persona agranda la letra en su teléfono, todo crece. El espacio entre letras
+     depende del tamaño: los títulos se aprietan y lo chico se abre un poco. */
+  --text-display: 2.375rem;
+  --text-display--line-height: 2.75rem;
+  --text-display--letter-spacing: -0.022em;
+  --text-h1: 1.875rem;
+  --text-h1--line-height: 2.25rem;
+  --text-h1--letter-spacing: -0.019em;
+  --text-h2: 1.375rem;
+  --text-h2--line-height: 1.875rem;
+  --text-h2--letter-spacing: -0.014em;
+  --text-h3: 1.125rem;
+  --text-h3--line-height: 1.625rem;
+  --text-h3--letter-spacing: -0.008em;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.25rem;
+  --text-small--letter-spacing: 0.002em;
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.125rem;
+  --text-caption--letter-spacing: 0.006em;
+  --text-metric: 2.125rem;
+  --text-metric--line-height: 2.375rem;
+  --text-metric--letter-spacing: -0.02em;
 
   --animate-respira: respira 2.4s var(--ease) infinite;
   --animate-pulso: pulso 1.6s var(--ease) infinite;
   --animate-entra: entra var(--dur-slow) var(--ease) both;
   --animate-pagina: pagina 460ms var(--ease) both;
   --animate-aparece: aparece var(--dur-slow) var(--ease-resorte) both;
+  --animate-se-va: se-va 150ms ease-in both;
 }
 
 @keyframes respira {
@@ -350,20 +363,34 @@
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
 }
-/* Diálogos y menús: crecen desde 96 % con el resorte, como una gota que se asienta. */
+/* El vidrio se materializa: tamaño y foco llegan juntos, desde donde se abrió (transform-origin). Se va por el mismo camino. */
 @keyframes aparece {
-  from { opacity: 0; transform: scale(0.96) translateY(6px); }
-  to { opacity: 1; transform: none; }
+  from { opacity: 0; transform: scale(0.94); filter: blur(5px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@keyframes se-va {
+  to { opacity: 0; transform: scale(0.96); filter: blur(4px); }
+}
+/* Hoja (teléfono) y panel lateral: entran y salen por el mismo borde. Sin `from` al salir: parten de donde esté el dedo. */
+@keyframes hoja-entra {
+  from { transform: translateY(calc(100% + 16px)); }
+}
+@keyframes hoja-sale {
+  to { transform: translateY(calc(100% + 16px)); }
+}
+@keyframes sale-lateral {
+  to { opacity: 0; transform: translateX(28px); }
+}
+@keyframes velo-entra {
+  from { opacity: 0; }
+}
+@keyframes velo-sale {
+  to { opacity: 0; }
 }
 @keyframes parpadeo {
   0%, 92%, 100% { transform: scaleY(1); }
   95% { transform: scaleY(0.12); }
 }
-@keyframes aparece-centro {
-  from { opacity: 0; transform: translate(-50%, -48%) scale(0.96); }
-  to { opacity: 1; transform: translate(-50%, -50%); }
-}
-
 @layer base {
   html {
     color: var(--text);
@@ -407,8 +434,8 @@
   }
   body {
     font-family: var(--font-sans);
-    font-size: 16px;
-    line-height: 24px;
+    font-size: 1rem;
+    line-height: 1.5;
   }
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
@@ -460,13 +487,73 @@
   .sin-filo::after {
     display: none;
   }
-  /* Vidrio flotante: lo que va encima de otro contenido (barras, diálogos, menús, avisos) desenfoca lo de atrás. */
+  /* Vidrio líquido: la capa que flota sobre el contenido (barras, cápsulas, dock). Fino: deja pasar el color de lo que
+     pasa por debajo; el canto recoge la luz. `.vidrio-grueso` es el mismo material para superficies grandes o con texto. */
   .vidrio-flotante {
     position: relative;
     background-color: var(--vidrio-flotante);
-    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 50%);
-    -webkit-backdrop-filter: blur(22px) saturate(150%);
-    backdrop-filter: blur(22px) saturate(150%);
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 55%);
+    -webkit-backdrop-filter: blur(10px) saturate(180%);
+    backdrop-filter: blur(10px) saturate(180%);
+  }
+  .vidrio-grueso {
+    background-color: var(--vidrio-grueso);
+  }
+  /* Cápsulas y dock. Chromium mezcla la imagen sin desenfocar cerca del borde del elemento filtrado, tanto más cuanto
+     mayor es el radio: se alcanzaba a leer el texto de abajo. Por eso el filtro va en una capa más grande, recortada. */
+  .capsula {
+    isolation: isolate;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: var(--canto), var(--shadow-1);
+  }
+  .capsula::before {
+    content: "";
+    position: absolute;
+    inset: -64px;
+    z-index: -1;
+    pointer-events: none;
+    clip-path: inset(64px round 999px);
+    background: var(--vidrio-flotante);
+    -webkit-backdrop-filter: blur(20px) saturate(190%);
+    backdrop-filter: blur(20px) saturate(190%);
+  }
+  .flota {
+    box-shadow: var(--canto), var(--shadow-2);
+  }
+  /* Barra superior: no es una franja, son cápsulas. Lo que se desplaza por debajo se desvanece en vez de chocar con una línea. */
+  .barra {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    isolation: isolate;
+    overflow-x: clip; /* la capa del filtro sobresale de las cápsulas */
+  }
+  .barra::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 -18px;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--fondo-0) 62%, transparent) 40%, transparent);
+    -webkit-backdrop-filter: blur(9px);
+    backdrop-filter: blur(9px);
+    -webkit-mask: linear-gradient(180deg, #000 62%, transparent);
+    mask: linear-gradient(180deg, #000 62%, transparent);
+  }
+  /* La gota que marca lo elegido (components/ui/lente.tsx). */
+  .lente {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 60%);
+    will-change: transform;
+  }
+  /* Responde al tocar, no al soltar: se hunde al instante y vuelve con calma. */
+  .cede {
+    transition: transform var(--dur) var(--ease-resorte);
+  }
+  .cede:active {
+    transform: scale(0.96);
+    transition-duration: 80ms;
   }
   /* Tarjeta que se puede tocar: sube 2 px y enciende su borde. */
   .elevable {
@@ -504,6 +591,8 @@
   :root {
     --bg: #12302a;
     --vidrio-flotante: #0f2820;
+    --vidrio-grueso: #0f2820;
+    --canto: inset 0 0 0 transparent;
     --surface: #163a30;
     --surface-2: #1d4438;
     --campo: #0a1e18;
@@ -511,9 +600,17 @@
     --brillo: transparent;
     --filo: none;
   }
-  .vidrio-flotante {
+  .vidrio-flotante,
+  .capsula::before,
+  .barra::before {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+  .barra::before {
+    background: var(--fondo-0);
+    -webkit-mask: none;
+    mask: none;
+    bottom: 0;
   }
   body::before {
     background: var(--fondo-0);
@@ -521,6 +618,8 @@
   :root[data-tema="claro"] {
     --bg: #ffffff;
     --vidrio-flotante: #ffffff;
+    --vidrio-grueso: #ffffff;
+    --canto: inset 0 0 0 transparent;
     --surface: #f1f6f3;
     --surface-2: #e7efea;
     --campo: #ffffff;
@@ -533,6 +632,8 @@
   :root {
     --bg: #0f2820;
     --vidrio-flotante: #0c221b;
+    --vidrio-grueso: #0c221b;
+    --canto: inset 0 0 0 transparent;
     --surface: #133429;
     --surface-2: #1a4134;
     --border: rgba(214, 255, 232, 0.4);
@@ -544,6 +645,8 @@
   :root[data-tema="claro"] {
     --bg: #ffffff;
     --vidrio-flotante: #ffffff;
+    --vidrio-grueso: #ffffff;
+    --canto: inset 0 0 0 transparent;
     --surface: #f0f5f2;
     --surface-2: #e4ede8;
     --border: rgba(10, 40, 28, 0.45);
@@ -551,9 +654,17 @@
     --text-muted: #243e32;
     --text-subtle: #2c483b;
   }
-  .vidrio-flotante {
+  .vidrio-flotante,
+  .capsula::before,
+  .barra::before {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+  .barra::before {
+    background: var(--fondo-0);
+    -webkit-mask: none;
+    mask: none;
+    bottom: 0;
   }
 }
 
@@ -565,8 +676,13 @@
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
+  .lente {
+    outline: 2px solid Highlight;
+  }
   body::before,
   body::after,
+  .barra::before,
+  .capsula::before,
   .vidrio::after,
   .vidrio-flotante::after {
     display: none;
@@ -582,5 +698,5 @@
     transition-duration: 0.001ms !important;
   }
   .pulso-fijo { box-shadow: 0 0 0 3px var(--crit-dot); }
-  .elevable:hover { transform: none; }
+  .elevable:hover, .cede:active { transform: none; }
 }

@@ -28,7 +28,7 @@ export function Notificaciones() {
       }}
     >
       <Popover.Trigger
-        className="relative grid size-11 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-text focus-visible:shadow-focus focus-visible:outline-none"
+        className="cede relative grid size-11 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-text focus-visible:shadow-focus focus-visible:outline-none"
         aria-label={sinLeer ? `Notificaciones, ${sinLeer} sin leer` : "Notificaciones"}
       >
         <Bell aria-hidden className="size-5 stroke-[1.75]" />
@@ -42,7 +42,7 @@ export function Notificaciones() {
         <Popover.Content
           align="end"
           sideOffset={8}
-          className="vidrio-flotante z-50 w-[min(360px,calc(100vw-24px))] animate-aparece rounded-lg border border-border-strong shadow-2 focus:outline-none"
+          className="vidrio-flotante vidrio-grueso flota z-50 origin-[var(--radix-popover-content-transform-origin)] w-[min(360px,calc(100vw-24px))] animate-aparece rounded-lg border border-border-strong data-[state=closed]:animate-se-va focus:outline-none"
         >
           <p className="border-b border-border px-4 py-3 text-small font-semibold">Notificaciones</p>
           <ul className="max-h-96 overflow-y-auto">

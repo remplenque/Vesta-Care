@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { useVivo } from "@/lib/vivo";
 import { Logotipo } from "@/components/marca/marca";
+import { Lente } from "@/components/ui/lente";
 import { Notificaciones } from "./notificaciones";
 import { TemaBoton } from "./tema-boton";
 import { useTituloDocumento } from "./guardia";
@@ -26,9 +27,9 @@ export function ShellFamilia({ slug, children }: { slug: string; children: React
   ];
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="vidrio-flotante sin-filo sticky top-0 z-40 border-b border-border">
-        <div className="mx-auto flex h-16 max-w-[960px] items-center gap-4 px-4 sm:px-6">
-          <Link href={`/familia/${slug}/hoy`} aria-label="Vesta Care, inicio" className="inline-flex min-h-11 items-center">
+      <header className="barra">
+        <div className="mx-auto flex h-16 max-w-[960px] items-center gap-3 px-3 sm:px-6">
+          <Link href={`/familia/${slug}/hoy`} aria-label="Vesta Care, inicio" className="vidrio-flotante capsula inline-flex shrink-0 h-12 items-center rounded-full border border-border px-4">
             <Logotipo tamano="sm" />
           </Link>
           {vinculado && org && (
@@ -36,7 +37,8 @@ export function ShellFamilia({ slug, children }: { slug: string; children: React
               En {org.nombre}
             </span>
           )}
-          <nav aria-label="Secciones" className="ml-auto hidden items-center gap-1 sm:flex">
+          <nav aria-label="Secciones" className="vidrio-flotante capsula ml-auto hidden h-12 items-center rounded-full border border-border px-0.5 sm:flex">
+            <Lente arrastrable className="bg-accent-100 shadow-[inset_0_0_0_1px_var(--accent-200)]" />
             {tabs.map((t) => {
               const activa = path?.startsWith(`/familia/${slug}/${t.ruta}`);
               return (
@@ -45,8 +47,8 @@ export function ShellFamilia({ slug, children }: { slug: string; children: React
                   href={`/familia/${slug}/${t.ruta}`}
                   aria-current={activa ? "page" : undefined}
                   className={cn(
-                    "inline-flex h-11 items-center gap-2 rounded-md px-3 text-small font-medium focus-visible:shadow-focus focus-visible:outline-none",
-                    activa ? "bg-accent-100 text-accent-700 shadow-[inset_0_-2px_0_var(--accent-500)]" : "text-muted hover:bg-surface-2 hover:text-text",
+                    "relative z-[1] inline-flex h-11 items-center gap-2 rounded-full px-4 text-small font-semibold transition-colors focus-visible:shadow-focus focus-visible:outline-none",
+                    activa ? "text-accent-700" : "text-muted hover:text-text",
                   )}
                 >
                   {t.texto}
@@ -55,20 +57,21 @@ export function ShellFamilia({ slug, children }: { slug: string; children: React
               );
             })}
           </nav>
-          <div className="ml-auto flex items-center gap-1 sm:ml-0">
+          <div className="vidrio-flotante capsula ml-auto flex h-12 items-center rounded-full border border-border px-0.5 sm:ml-0">
             <TemaBoton />
             <Notificaciones />
           </div>
         </div>
       </header>
-      <main id="contenido" className="mx-auto w-full max-w-[960px] flex-1 px-4 pb-32 pt-6 sm:px-6 sm:pb-12">
+      <main id="contenido" className="mx-auto w-full max-w-[1100px] flex-1">
         {children}
       </main>
       <nav
         aria-label="Secciones"
-        className="vidrio-flotante fixed inset-x-3 bottom-[calc(12px+env(safe-area-inset-bottom))] z-40 rounded-xl border border-border-strong shadow-2 sm:hidden"
+        className="vidrio-flotante capsula flota fixed inset-x-4 bottom-[calc(12px+env(safe-area-inset-bottom))] z-40 rounded-full border border-border p-1 sm:hidden"
       >
-        <ul className="grid" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
+        <ul className="relative grid" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
+          <Lente enLista arrastrable className="bg-accent-100 shadow-[inset_0_0_0_1px_var(--accent-200)]" />
           {tabs.map((t) => {
             const activa = path?.startsWith(`/familia/${slug}/${t.ruta}`);
             const Icono = t.icono;
@@ -77,11 +80,9 @@ export function ShellFamilia({ slug, children }: { slug: string; children: React
                 <Link
                   href={`/familia/${slug}/${t.ruta}`}
                   aria-current={activa ? "page" : undefined}
-                  className={cn("relative flex h-16 flex-col items-center justify-center gap-1 text-caption font-semibold focus-visible:shadow-focus focus-visible:outline-none", activa ? "text-accent-700" : "text-muted")}
+                  className={cn("relative z-[1] flex min-h-[60px] flex-col py-1.5 items-center justify-center gap-0.5 rounded-full text-caption font-semibold transition-colors focus-visible:shadow-focus focus-visible:outline-none", activa ? "text-accent-700" : "text-muted")}
                 >
-                  <span className={cn("grid h-8 w-14 place-items-center rounded-full transition-[background-color,box-shadow] duration-[var(--dur)] ease-resorte", activa && "bg-accent-100 shadow-[inset_0_0_0_1px_var(--accent-200)]")}>
-                    <Icono aria-hidden className="size-6 stroke-[1.75]" />
-                  </span>
+                  <Icono aria-hidden className="size-6 stroke-[1.75]" />
                   {t.texto}
                   {t.n ? <span className="tnum absolute right-[calc(50%-22px)] top-2 rounded-full bg-crit-dot px-1.5 text-[11px] font-bold text-fondo">{t.n}</span> : null}
                 </Link>

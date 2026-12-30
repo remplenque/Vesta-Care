@@ -5,7 +5,7 @@ No decide alertas. Todo lo que hace es determinista dado el estado en vivo de la
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from vesta_sim import geo
 
@@ -30,6 +30,11 @@ def limpiar(ev: EventoCrudoNormalizable) -> bool:
         ev.ts = ev.recibido_en
     rango = RANGOS_POSIBLES.get(ev.subtipo)
     return ev.valor is None or rango is None or rango[0] <= ev.valor <= rango[1]
+
+
+def es_atrasada(p: PersonaVivo, ts: datetime) -> bool:
+    """¿La posición es más vieja que la última conocida, o de antes de que viviera aquí?"""
+    return any(t is not None and ts < t for t in (p.pos_ts, p.en_org_desde))
 
 
 def zona_para(org: OrgInfo, p: PersonaVivo, ev: EventoCrudoNormalizable) -> tuple[str | None, bool | None]:
@@ -69,7 +74,7 @@ def normalizar(org: OrgInfo, p: PersonaVivo,
         (ev, zona if ev.tipo in ("ubicacion", "alerta") else None, dentro)
     ]
     # Una posición atrasada no dice que la persona acabe de entrar o salir.
-    atrasada = p.pos_ts is not None and ev.ts < p.pos_ts
+    atrasada = es_atrasada(p, ev.ts)
     if not atrasada and dentro is not None and p.en_sitio is not None and dentro != p.en_sitio:
         sub = "entra_geocerca" if dentro else "sale_geocerca"
         derivado = ev.model_copy(update={"tipo": "ubicacion", "subtipo": sub, "id_externo": f"{ev.id_externo}:{sub}",

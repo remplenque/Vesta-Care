@@ -234,3 +234,37 @@ def test_no_se_borra_la_pieza_de_un_residente(cliente):  # noqa: F811
     sin_cama = {**plano, "zonas": [{**z, "camas": []} if z["id"] == p.habitacion else z for z in plano["zonas"]]}
     assert cliente.put(url, headers=pau, json={"plano": sin_cama}).status_code == 409
     assert cliente.put(url, headers=pau, json={"plano": plano}).status_code == 200
+
+
+# --- dónde está después de cambiar de casa
+
+
+def test_al_cambiar_de_casa_no_aparece_afuera(cliente):  # noqa: F811
+    t, _, pau = _pedir(cliente)
+    p = per("r01")  # vuelve a su casa: la última posición era de la residencia
+    assert (p.zona, p.en_sitio, p.afuera_desde) == ("casa", None, None)
+    casa, resi = vivo.orgs[p.org_id], next(o for o in vivo.orgs.values() if o.slug == "los-aromos")
+
+    def loc(minutos, lat, lon):
+        cliente.post("/ingest/gcare_4g", json={"imei": R01, "type": "LOC", "ts": int((AHORA + minutos * MIN).timestamp()),
+                                               "data": {"lat": lat, "lon": lon, "acc_m": 5}})
+
+    loc(-30, resi.lat, resi.lon)  # atrasada, de cuando vivía en la residencia
+    assert per("r01").zona == "casa"
+    loc(1, casa.lat, casa.lon)
+    libre = cliente.get("/api/orgs/los-aromos/camas-libres", headers=pau).json()[0]
+    mover(2 * MIN)
+    cliente.post(f"/api/traslados/{t}/aceptar", headers=pau, json={"habitacion_id": libre["habitacion"], "cama": libre["cama"]})
+    p = per("r01")
+    assert p.zona == libre["habitacion"] and p.en_sitio is None
+    mover(3 * MIN)
+    loc(3, resi.lat + 0.02, resi.lon)  # una posición nueva y lejos sí cuenta
+    assert per("r01").zona == "fuera"
+
+
+def test_el_bloqueo_dice_si_es_representante(cliente):  # noqa: F811
+    cla = h(login(cliente, "claudia@familia.demo")["token"])
+    vig = cliente.get(f"/api/personas/{uid('persona', 'r08')}/consentimientos", headers=cla).json()["vigente"]
+    cliente.post(f"/api/consentimientos/{vig['id']}/revocar", headers=cla)
+    p = cliente.get("/api/orgs/los-aromos/vivo", headers=cla).json()["personas"][0]
+    assert p["bloqueo"] == "sin_permiso" and p["es_representante"] is True

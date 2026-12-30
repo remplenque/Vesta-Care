@@ -68,6 +68,8 @@ async def nueva_version(s: AsyncSession, pid: uuid.UUID, otorgado_por: str, alca
                     detalle={"version": version, "alcances": c.alcances, "otorgado_por": otorgado_por,
                              "antes": todas[0].alcances if todas else []}))
     await s.flush()
+    if pid in vivo.personas:
+        vivo.personas[pid].representante = (c.representante or {}).get("nombre")
     _aplicar_alcances(pid, c.id, set(c.alcances))
     return c
 
@@ -212,9 +214,9 @@ async def preparar_traslado(s: AsyncSession, pid: uuid.UUID) -> None:
     sitio = (await s.execute(select(Sitio).where(Sitio.organizacion_id == fam.id))).scalar_one()
     t = ahora()
     origen = p.organizacion_id
-    hist = [h for h in (p.historial_organizaciones or []) if h["organizacion_id"] == str(fam.id)]
+    hist = [dict(h) for h in (p.historial_organizaciones or []) if h["organizacion_id"] == str(fam.id)]
     for h in hist:
-        h["hasta"] = None
+        h["hasta"], h["vuelve_en"] = None, t.isoformat()
     p.historial_organizaciones = hist or [{"organizacion_id": str(fam.id), "desde": t.isoformat(), "hasta": None}]
     p.organizacion_id, p.sitio_id, p.habitacion_id, p.cama = fam.id, sitio.id, None, None
     for d in (await s.execute(select(Dispositivo).where(Dispositivo.persona_id == pid))).scalars():

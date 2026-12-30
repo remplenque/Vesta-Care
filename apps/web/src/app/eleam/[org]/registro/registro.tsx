@@ -2,6 +2,7 @@
 import { ArrowRightLeft, FileText, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
+import { Lente } from "@/components/ui/lente";
 import { Pagina } from "@/components/vesta/encabezado";
 import { Bitacora } from "./bitacora";
 import { Traslados } from "./traslados";
@@ -21,7 +22,8 @@ export function Registro({ slug, vista }: { slug: string; vista: VistaRegistro }
     <Pagina>
       <nav aria-label="Registros" className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2">
         <p className="text-small font-semibold uppercase tracking-[0.08em] text-subtle">Registros</p>
-        <ul className="flex max-w-full gap-1 overflow-x-auto rounded-full border border-border bg-campo p-1">
+        <ul className="relative flex max-w-full gap-1 overflow-x-auto rounded-full border border-border bg-campo p-1">
+          <Lente enLista className="bg-accent-500 shadow-acento" />
           {PESTANAS.map(({ vista: v, texto, icono: I }) => (
             <li key={v} className="shrink-0">
               <Link
@@ -29,8 +31,8 @@ export function Registro({ slug, vista }: { slug: string; vista: VistaRegistro }
                 scroll={false}
                 aria-current={v === vista ? "page" : undefined}
                 className={cn(
-                  "flex h-9 items-center gap-2 rounded-full px-4 text-small font-semibold transition-[background-color,color,box-shadow] duration-[var(--dur)] ease-resorte focus-visible:shadow-focus focus-visible:outline-none max-sm:h-11",
-                  v === vista ? "bg-accent-500 text-on-accent shadow-acento" : "text-muted hover:bg-surface-2 hover:text-text",
+                  "relative z-[1] flex h-9 items-center gap-2 rounded-full px-4 text-small font-semibold transition-colors duration-[var(--dur)] ease-resorte focus-visible:shadow-focus focus-visible:outline-none max-sm:h-11",
+                  v === vista ? "text-on-accent" : "text-muted hover:text-text",
                 )}
               >
                 <I aria-hidden className="size-4 stroke-[2]" />

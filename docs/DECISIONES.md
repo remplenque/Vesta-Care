@@ -323,3 +323,14 @@ Vuelve a avisar si se lo pone y se lo saca otra vez, o la noche siguiente.
 Un traslado se acepta solo hacia una cama que existe y está libre, y se responde una sola vez; rechazarlo avisa a quien
 lo pidió. El plano no se puede guardar si quita la pieza o la cama donde vive alguien. Las invitaciones piden un correo
 válido, no se repiten y, mientras están pendientes, ocupan cupo del plan de la familia.
+
+### D-054 · Vidrio líquido: solo la capa que flota
+La barra, el dock, los menús y los diálogos son una capa de vidrio que flota sobre el contenido; las tarjetas quedan
+quietas y sin desenfoque. La barra se separó en cápsulas y lo que pasa por debajo se desvanece en vez de chocar con una
+línea. Lo elegido lo marca una gota que viaja con un resorte propio (sin dependencias nuevas) y que se puede arrastrar.
+En teléfono los diálogos son hojas que se bajan con el dedo. Todo gesto tiene su alternativa de un toque o de teclado, y
+con menos movimiento, menos transparencia o más contraste el vidrio pasa a sólido y nada se desliza.
+
+### D-055 · Al cambiar de casa, la ubicación empieza de cero
+Una posición anterior a la llegada no dice si la persona está aquí: se ignora hasta que el reloj mande una nueva. Antes,
+quien se mudaba aparecía "Afuera" porque su última posición era de la casa anterior.

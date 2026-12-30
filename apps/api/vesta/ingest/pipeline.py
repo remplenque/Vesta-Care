@@ -24,7 +24,7 @@ from ..domain.models import Auditoria, Dispositivo, Evento
 from ..domain.schemas import EventoCrudoNormalizable, ResultadoIngesta, VestaEvento
 from ..live.estado import PersonaVivo, vivo
 from ..rules import motor
-from .normalizador import normalizar
+from .normalizador import es_atrasada, normalizar
 
 log = logging.getLogger("vesta.ingesta")
 candado = asyncio.Lock()
@@ -158,7 +158,7 @@ def _actualizar_vivo(p: PersonaVivo, ev: VestaEvento, dentro: bool | None) -> bo
         if vigente := p.muneca_ts is None or ev.ts >= p.muneca_ts:
             p.en_muneca, p.muneca_ts = sub == "en_muneca", ev.ts
     if ev.lat is not None or ev.zona is not None:
-        if p.pos_ts is None or ev.ts >= p.pos_ts:
+        if not es_atrasada(p, ev.ts):
             if ev.zona is not None:
                 p.zona = ev.zona
             if ev.lat is not None:

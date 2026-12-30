@@ -12,10 +12,10 @@ export function Tip({ texto, children, lado = "top" }: { texto: ReactNode; child
         <T.Content
           side={lado}
           sideOffset={6}
-          className="vidrio-flotante z-[60] max-w-xs rounded-md border border-border-strong px-3 py-2 text-small text-text shadow-2 data-[state=delayed-open]:animate-[aparece_var(--dur)_var(--ease-resorte)]"
+          className="vidrio-flotante vidrio-grueso flota z-[60] origin-[var(--radix-tooltip-content-transform-origin)] max-w-xs rounded-md border border-border-strong px-3 py-2 text-small text-text data-[state=delayed-open]:animate-[aparece_var(--dur)_var(--ease-resorte)]"
         >
           {texto}
-          <T.Arrow className="fill-[var(--vidrio-flotante)]" />
+          <T.Arrow className="fill-[var(--vidrio-grueso)]" />
         </T.Content>
       </T.Portal>
     </T.Root>

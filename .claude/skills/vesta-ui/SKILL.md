@@ -55,14 +55,16 @@ llega (three.js usa `color("--token")` de `components/gemelo/colores.ts`, que re
 | Clase | Dónde | Por qué |
 |---|---|---|
 | `vidrio bg-bg border border-border rounded-lg shadow-1` | Toda tarjeta o panel | Tinte + filo + reflejo al puntero; **sin** desenfoque (barato) |
-| `vidrio-flotante` | Barras, diálogos, menús, popovers, tooltips, toasts, dock | Único lugar con `backdrop-filter` (D-039) |
+| `vidrio-flotante capsula` | Barra superior y dock (píldoras) | Vidrio fino. Único lugar, con la fila siguiente, con `backdrop-filter` (D-039, D-054) |
+| `vidrio-flotante vidrio-grueso flota` | Diálogos, menús, popovers, tooltips, toasts | Casi opaco: aguanta texto. Nunca vidrio sobre vidrio |
+| `<Lente />` | Primer hijo de una pista `relative` con opciones `z-[1]` | Marca lo elegido; `enLista` dentro de un `<ul>`, `arrastrable` para tomarla. No pintes fondo en la opción activa |
 | `sin-filo` | Cabeceras | El borde recto ya separa; el filo sobra |
 | `elevable` | Tarjetas que son enlace o botón | Sube 2 px al hover |
 | `escalonado` | Contenedor de una lista de tarjetas | Entrada en cascada |
 | `animate-aparece` | Avisos, popovers, píldora urgente | Entrada con resorte |
 | `shadow-crit` / `shadow-acento` | Alerta urgente sin reconocer / elección o hover del primario | Halo de color |
 
-- Sobre el gemelo (canvas WebGL vivo) **no** uses `vidrio-flotante`: usa `vidrio bg-[var(--vidrio-flotante)]`.
+- Sobre el gemelo (canvas WebGL vivo) **no** uses `vidrio-flotante`: usa `vidrio bg-[var(--vidrio-grueso)]`.
 - No animes la aurora ni agregues loops decorativos. En reposo solo se mueve lo urgente; el resto entra una vez y se
   queda quieto.
 - `prefers-reduced-transparency`, `prefers-contrast`, `forced-colors` y `prefers-reduced-motion` ya están cubiertos en
