@@ -155,7 +155,7 @@ def bateria(p: Perfil, t: datetime) -> int:
         if 14 * 60 <= m < 15 * 60:
             return int(min(100, 30 + (m - 14 * 60) * 1.2))
         horas = ((m - inicio) % (24 * 60)) / 60
-        return int(max(18, 100 - horas * 3.4 + 2 * _u(p, "bat", int(t.timestamp() // 3600))))
+        return int(min(100, max(18, 100 - horas * 3.4 + 2 * _u(p, "bat", int(t.timestamp() // 3600)))))
     if p.fuente == "healthkit":
         horas = ((m - 8 * 60) % (24 * 60)) / 60
         return int(max(20, 100 - horas * 3.2))

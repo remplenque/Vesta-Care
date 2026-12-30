@@ -57,12 +57,15 @@ test.describe("escenarios de la demo", () => {
     await expect(familia.getByText("Necesita ayuda").first()).toBeVisible();
     await expect(familia.getByRole("button", { name: /Llamar a la residencia/ }).first()).toBeVisible();
     await expect(familia.getByRole("link", { name: /Ver ubicación/ })).toHaveCount(0);
-    await familia.close();
+    // nadie la ha reconocido: no se le puede decir que ya la están atendiendo
+    await expect(familia.getByText(/Todavía nadie confirma que la está atendiendo/)).toBeVisible();
 
     // reconocer y resolver desde la cola
     const tarjeta = cola.locator("li").filter({ hasText: "Sergio Lillo" }).first();
     await tarjeta.getByRole("button", { name: "Reconocer" }).click();
     await expect.poll(async () => (await demo.alertas(AROMOS)).find((a) => a.id === alerta.id)?.estado).toBe("reconocida");
+    await expect(familia.getByText(/está atendiendo la alerta/)).toBeVisible();
+    await familia.close();
     await tarjeta.getByRole("button", { name: "Resolver" }).click();
     const dialogo = page.getByRole("dialog", { name: "Resolver alerta" });
     await dialogo.getByLabel(/nota/i).fill("Estaba en el suelo junto a la cama, sin golpes. Se avisó a enfermería.");

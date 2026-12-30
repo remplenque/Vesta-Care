@@ -76,7 +76,7 @@ async def _avisar_familia(s: AsyncSession, p: PersonaVivo, a: Alerta) -> None:
     for v in vivo.vinculos_de(p.id):
         if v.conexion_familia_activa and v.recibe_criticas:
             await notificar(s, v.usuario_id, a.id, "familia", f"{_titulo(a.regla)}: {p.nombre_corto}",
-                            "El equipo de la residencia ya recibió la alerta y la está atendiendo.")
+                            "Avisamos al equipo de la residencia. Cuando la reconozcan, lo verás en Vesta.")
 
 
 async def notificar(s: AsyncSession, usuario_id: uuid.UUID, alerta_id: uuid.UUID | None, tipo: str, titulo: str,

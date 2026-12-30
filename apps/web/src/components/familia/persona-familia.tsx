@@ -58,7 +58,11 @@ export function AlertaUrgente({ alerta, persona, slug, vinculado, puedeGestionar
       </h2>
       <p className="mt-1 text-body text-muted">
         {vinculado
-          ? `El equipo de ${persona.org_nombre} ya recibió la alerta y está atendiendo.`
+          ? reconocida
+            ? `El equipo de ${persona.org_nombre} está atendiendo la alerta.`
+            : alerta.escalada_en
+              ? `Avisamos al equipo de ${persona.org_nombre} y también a la dirección. Todavía nadie confirma que la está atendiendo.`
+              : `Avisamos al equipo de ${persona.org_nombre}. Todavía no confirma que la está atendiendo.`
           : alerta.regla === "R04_SALIDA"
             ? "Salió de la zona segura de su casa."
             : "Contáctala ahora. Si no responde, pide ayuda cercana."}

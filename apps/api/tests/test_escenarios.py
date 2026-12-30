@@ -16,8 +16,9 @@ from vesta.ingest.pipeline import candado, ingerir
 from vesta.live.estado import vivo
 from vesta.rules import motor
 from vesta.sim_control import control
+from vesta_sim import generador as gen
 from vesta_sim.escenarios import construir, offset_s
-from vesta_sim.motor import GeneradorBase
+from vesta_sim.motor import GeneradorBase, perfil_desde_api
 
 
 @pytest.fixture
@@ -92,8 +93,12 @@ async def test_s02_caida_nocturna_escala_y_avisa_a_claudia(sim):
     assert timedelta(minutes=3) <= escalada - abierta < timedelta(minutes=3, seconds=31)
     async with sim.sessionmaker()() as s:
         notifs = {(u, t) for u, t in (await s.execute(select(Notificacion.usuario_id, Notificacion.tipo))).all()}
+        cuerpo = await s.scalar(select(Notificacion.cuerpo).where(
+            Notificacion.usuario_id == uid("usuario", "claudia@familia.demo"), Notificacion.tipo == "familia"))
     assert (uid("usuario", "paula@losaromos.demo"), "escalamiento") in notifs
     assert (uid("usuario", "claudia@familia.demo"), "familia") in notifs
+    # nadie la ha reconocido: el aviso no puede decir que ya la atienden
+    assert a["estado"] == "abierta" and "atendiendo" not in cuerpo
     assert vivo.alerta_para("familiar_vinculado", uid("usuario", "claudia@familia.demo"), a) is not None
 
 
@@ -185,3 +190,11 @@ async def test_s11_recorrido_con_beacons(sim):
 
     await correr(sim, "S11", observar=observar)
     assert zonas == ["S102", "PAS1", "COM", "PAS1", "S102"]
+
+
+async def test_bateria_simulada_entre_0_y_100(sim):
+    base = ahora()
+    for d in control.perfiles():
+        p = perfil_desde_api(d, 42)
+        valores = [gen.bateria(p, base + timedelta(minutes=15 * i)) for i in range(4 * 24 * 7)]
+        assert 0 <= min(valores) and max(valores) <= 100, p.ref
