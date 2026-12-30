@@ -113,6 +113,7 @@ const TENDENCIA: Tendencia = {
   limitado_por_plan: false,
   historial_dias: 30,
   disponible: true,
+  autorizado: true,
 };
 const PASOS: Tendencia = {
   metrica: "pasos",
@@ -124,6 +125,7 @@ const PASOS: Tendencia = {
   limitado_por_plan: false,
   historial_dias: 30,
   disponible: true,
+  autorizado: true,
 };
 const PLAN: PlanCfg = { nombre: "ELEAM Base", modo: "ELEAM", precio_clp: 0, precio_texto: "$0", max_residentes: 40, historial_dias: 30 };
 const PLAN2: PlanCfg = { nombre: "ELEAM Pro", modo: "ELEAM", precio_clp: 89990, precio_texto: "$89.990 / mes", max_residentes: 120, historial_dias: 365 };

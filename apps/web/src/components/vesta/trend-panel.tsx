@@ -63,7 +63,9 @@ export function TrendPanel({
           {tabla ? <ChartLine aria-hidden /> : <Table2 aria-hidden />}
         </Button>
       </div>
-      {noMide ? (
+      {data && !data.autorizado ? (
+        <p className="rounded-md bg-surface px-4 py-8 text-center text-small text-muted">{NOMBRE[metrica]}: no autorizado por la persona.</p>
+      ) : noMide ? (
         <p className="rounded-md bg-surface px-4 py-8 text-center text-small text-muted">
           {NOMBRE[metrica]}: no disponible con este reloj. {cap?.nota}
         </p>

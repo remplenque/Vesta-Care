@@ -31,6 +31,7 @@ const HITO: Record<string, string> = {
   trasladar_solicitud: "Solicitud de traslado",
   editar_plano: "Editó el plano",
   escalar_alerta: "Alerta escalada a la dirección",
+  reabrir_alerta: "Alerta reabierta: volvió a ocurrir o empeoró",
 };
 
 export function Bitacora() {

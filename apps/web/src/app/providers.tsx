@@ -1,9 +1,10 @@
 "use client";
 import { keepPreviousData, QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Avisos } from "@/components/vesta/avisos";
 import { useBrillo } from "@/lib/brillo";
+import { alCambiarSesion } from "@/lib/sesion";
 
 export function Providers({ children }: { children: ReactNode }) {
   useBrillo();
@@ -15,6 +16,7 @@ export function Providers({ children }: { children: ReactNode }) {
         },
       }),
   );
+  useEffect(() => alCambiarSesion(() => qc.clear()), [qc]);
   return (
     <QueryClientProvider client={qc}>
       <TooltipProvider delayDuration={200}>

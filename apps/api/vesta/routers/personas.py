@@ -26,7 +26,14 @@ from ..core.permisos import (
 )
 from ..core.tiempo import ahora, tz_local
 from ..domain import servicios
-from ..domain.catalogo import ALCANCES, CAPACIDADES, FUENTE_INFO, ROL_VINCULADO
+from ..domain.catalogo import (
+    ALCANCE_POR_TIPO,
+    ALCANCES,
+    CAPACIDADES,
+    FUENTE_INFO,
+    ROL_VINCULADO,
+    tipo_de_subtipo,
+)
 from ..domain.models import (
     Alerta,
     Auditoria,
@@ -49,7 +56,7 @@ from ..domain.schemas import (
     VinculoConfigIn,
 )
 from ..ingest.pipeline import candado
-from ..live.estado import iso, vivo
+from ..live.estado import PersonaVivo, iso, vivo
 from ..rules import alertas as al
 
 router = APIRouter(prefix="/api", tags=["personas"])
@@ -101,7 +108,8 @@ async def eventos(pid: uuid.UUID, tipo: str | None = None, subtipo: str | None =
                   hasta: datetime | None = None, limite: int = Query(200, le=2000), ctx: Ctx = Depends(usuario_actual),
                   s: AsyncSession = Depends(get_session)) -> list[dict]:
     p, rol = acceso_persona(ctx, pid)
-    q = select(Evento).where(Evento.persona_id == pid)
+    autorizados = [t for t, alcance in ALCANCE_POR_TIPO.items() if alcance in p.alcances]
+    q = select(Evento).where(Evento.persona_id == pid, Evento.tipo.in_(autorizados))
     if tipo:
         q = q.where(Evento.tipo == tipo)
     if subtipo:
@@ -128,6 +136,10 @@ _METRICA = {"fc": "fc", "spo2": "spo2", "pasos": "pasos", "sueno": "sueno_min"}
 _RANGO = {"24h": timedelta(hours=24), "7d": timedelta(days=7), "30d": timedelta(days=30)}
 
 
+def _autoriza(p: PersonaVivo, subtipo: str) -> bool:
+    return ALCANCE_POR_TIPO[tipo_de_subtipo(subtipo)] in p.alcances
+
+
 @router.get("/personas/{pid}/tendencias")
 async def tendencias(pid: uuid.UUID, metrica: Literal["fc", "spo2", "pasos", "sueno"] = "fc",
                      rango: Literal["24h", "7d", "30d"] = "24h", ctx: Ctx = Depends(usuario_actual),
@@ -139,8 +151,9 @@ async def tendencias(pid: uuid.UUID, metrica: Literal["fc", "spo2", "pasos", "su
     limitado = _RANGO[rango] > timedelta(days=dias_plan)
     desde = t - min(_RANGO[rango], timedelta(days=dias_plan))
     sub = _METRICA[metrica]
+    autorizado = _autoriza(p, sub)
     filas = (await s.execute(select(Evento.ts, Evento.valor).where(Evento.persona_id == pid, Evento.subtipo == sub,
-                                                                   Evento.ts >= desde).order_by(Evento.ts))).all()
+                                                                   Evento.ts >= desde).order_by(Evento.ts))).all() if autorizado else []
     tz = tz_local()
     grupos: dict[datetime, list[float]] = defaultdict(list)
     for ts, v in filas:
@@ -169,7 +182,8 @@ async def tendencias(pid: uuid.UUID, metrica: Literal["fc", "spo2", "pasos", "su
             "puntos": puntos, "resumen": {"promedio": round(mean(valores), 1) if valores else None,
                                           "min": min(valores) if valores else None, "max": max(valores) if valores else None,
                                           "ultimo": valores[-1] if valores else None},
-            "umbrales": umbrales, "limitado_por_plan": limitado, "historial_dias": dias_plan, "disponible": disponible}
+            "umbrales": umbrales, "limitado_por_plan": limitado, "historial_dias": dias_plan, "disponible": disponible,
+            "autorizado": autorizado}
 
 
 @router.get("/personas/{pid}/insights")
@@ -180,7 +194,7 @@ async def insights(pid: uuid.UUID, ctx: Ctx = Depends(usuario_actual), s: AsyncS
     out: list[dict] = []
     suenos = (await s.execute(select(Evento.valor, Evento.ts).where(Evento.persona_id == pid, Evento.subtipo == "sueno_min",
                                                                     Evento.ts >= t - timedelta(days=7))
-                              .order_by(Evento.ts.desc()))).all()
+                              .order_by(Evento.ts.desc()))).all() if _autoriza(p, "sueno_min") else []
     cortas = 0
     for v, _ in suenos:
         if v is not None and v < 300:
@@ -195,7 +209,7 @@ async def insights(pid: uuid.UUID, ctx: Ctx = Depends(usuario_actual), s: AsyncS
         out.append({"tipo": "sueno", "tono": "ok",
                     "texto": f"Anoche durmió {int(suenos[0][0] // 60)} h {int(suenos[0][0] % 60)} min."})
     filas = (await s.execute(select(Evento.ts, Evento.valor).where(Evento.persona_id == pid, Evento.subtipo == "pasos",
-                                                                   Evento.ts >= t - timedelta(days=8)))).all()
+                                                                   Evento.ts >= t - timedelta(days=8)))).all() if _autoriza(p, "pasos") else []
     hoy = t.astimezone(tz_local()).date()
     por_dia: dict = defaultdict(float)
     for ts, v in filas:
@@ -461,9 +475,13 @@ async def crear_dispositivo(body: DispositivoIn, ctx: Ctx = Depends(usuario_actu
     p, rol = acceso_persona(ctx, body.persona_id)
     if rol not in GESTIONA_DISPOSITIVOS:
         raise prohibido("Tu rol no puede gestionar dispositivos")
-    existe = (await s.execute(select(Dispositivo).where(Dispositivo.fuente == body.fuente,
-                                                        Dispositivo.id_externo == body.id_externo))).scalar_one_or_none()
     async with candado:
+        existe = (await s.execute(select(Dispositivo).where(Dispositivo.fuente == body.fuente,
+                                                            Dispositivo.id_externo == body.id_externo))).scalar_one_or_none()
+        if existe is not None and existe.organizacion_id not in (None, p.org_id):
+            # Quien solo conoce el número no puede llevarse el reloj: las alertas de su dueño se irían con él.
+            raise HTTPException(409, "Ese reloj ya está registrado en otra organización. Revisa el número o pide que lo liberen.")
+        anterior = existe.persona_id if existe is not None and existe.persona_id != p.id else None
         for viejo in (await s.execute(select(Dispositivo).where(Dispositivo.persona_id == p.id))).scalars():
             if existe is None or viejo.id != existe.id:
                 viejo.persona_id, viejo.estado = None, "no_usado"
@@ -475,8 +493,10 @@ async def crear_dispositivo(body: DispositivoIn, ctx: Ctx = Depends(usuario_actu
         s.add(Auditoria(ts=ahora(), actor=str(ctx.usuario_id), actor_nombre=ctx.nombre, accion="asignar_dispositivo",
                         persona_id=p.id, organizacion_id=p.org_id, detalle={"fuente": body.fuente, "id_externo": body.id_externo}))
         await s.commit()
-        await vivo.recargar_persona(s, p.id)
-        vivo.encolar_persona(vivo.personas[p.id])
+        for afectada in (anterior, p.id):
+            if afectada is not None:
+                await vivo.recargar_persona(s, afectada)
+                vivo.encolar_persona(vivo.personas[afectada])
     await vivo.emitir_pendientes()
     return {"id": str(existe.id), "fuente": existe.fuente, "id_externo": existe.id_externo, "persona_id": str(p.id)}
 

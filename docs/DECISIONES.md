@@ -72,7 +72,8 @@ con una crítica abierta y el reloj sin señal se muestra crítica: lo urgente g
 
 ### D-013 · Ciclo de vida de las alertas
 - Las repeticiones de la misma regla y persona actualizan la alerta abierta (contador) en vez de crear otra. Si sube la
-  severidad, sube la alerta; una reconocida que pasa a crítica vuelve a "abierta".
+  severidad, sube la alerta; una reconocida que pasa a crítica vuelve a "abierta" (y desde D-047, también si el hecho
+  se repite).
 - Escalamiento: una crítica de ELEAM sin reconocer a los **3 min virtuales** marca `escalada_en` y notifica a la
   directora.
 - Se resuelven solas: R08 cuando vuelve la señal, R04 cuando la persona vuelve a casa (`tipo_resolucion: automatica`).
@@ -283,3 +284,18 @@ no alcanza para uno 24/7. Por eso el simulador base corre **dentro** de la API (
   de la plataforma.
 
 Sin `COORDINAR_INSTANCIAS` (dev, tests, docker compose) nada de esto corre y la API es un proceso único como antes.
+
+### D-047 · Un hecho nuevo o más grave vuelve a pedir atención desde cero
+Si una alerta sube a crítica, o si se repite un SOS, una caída o una fuga **después** de reconocida, la alerta vuelve a
+"abierta": se borra quién la reconoció (queda en la auditoría como `reabrir_alerta`), se avisa otra vez a la familia y
+los 3 min del escalamiento corren desde ese momento (`pide_atencion_desde`, dentro de `detalle`), no desde la apertura.
+Una lectura repetida (pulso, oxígeno) no la reabre, y un evento atrasado de antes de reconocerla tampoco.
+
+### D-048 · Retirar un permiso también oculta lo ya medido
+Sin el alcance vigente, la API no entrega pulso, oxígeno, sueño, pasos, tendencias ni eventos de ese tipo, aunque sean
+de antes. Los datos no se borran: si la persona vuelve a autorizar, reaparecen.
+
+### D-049 · Lo que ve quien no es del equipo
+Las organizaciones de familia (que son la casa de alguien) solo las ve quien pertenece a ellas; las residencias siguen
+visibles para elegir destino de un traslado. El familiar vinculado no ve traslados, camas libres ni el plan. Un reloj
+registrado en otra organización no se puede tomar con solo saber su número.

@@ -149,7 +149,7 @@ async def tick(s: AsyncSession) -> int:
         org = vivo.orgs.get(uuid.UUID(a_d["organizacion_id"]))
         if org is None or not org.es_eleam:
             continue
-        if datetime.fromisoformat(a_d["abierta_en"]) <= limite:
+        if datetime.fromisoformat(a_d["pide_atencion_desde"]) <= limite:
             a = await s.get(Alerta, uuid.UUID(a_d["id"]))
             if a is not None and a.estado == "abierta" and a.escalada_en is None:
                 await al.escalar(s, a)

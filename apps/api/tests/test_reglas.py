@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import uuid
 from datetime import datetime, timedelta
 
 from conftest import AHORA
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from vesta.core.tiempo import reloj, tz_local
 from vesta.domain.models import Alerta, Evento, Notificacion, uid
 from vesta.ingest.pipeline import ingerir
 from vesta.live.estado import vivo
+from vesta.rules import alertas as al
 from vesta.rules import motor
 from vesta_sim import geo
 
@@ -213,3 +215,53 @@ async def test_reconocida_no_escala_y_resolver_cierra(listo):
                           "Apretó el botón sin querer")
         await s.commit()
     assert activa("r08", "R01_SOS") is None
+
+
+async def reconocer(db, alerta: dict) -> None:
+    async with db.sessionmaker()() as s:
+        await al.reconocer(s, await s.get(Alerta, uuid.UUID(alerta["id"])), uid("usuario", "jessica@losaromos.demo"), "Jessica")
+        await s.commit()
+
+
+async def avisos(db, tipo: str) -> int:
+    async with db.sessionmaker()() as s:
+        return await s.scalar(select(func.count()).select_from(Notificacion).where(Notificacion.tipo == tipo))
+
+
+async def test_segundo_sos_tras_reconocer_vuelve_a_pedir_atencion(listo):
+    imei = "860000000000108"
+    await gc(imei, "SOS", AHORA)
+    await reconocer(listo, activa("r08", "R01_SOS"))
+    familia = await avisos(listo, "familia")
+    # un evento atrasado, de antes de reconocer, no la reabre
+    await gc(imei, "SOS", AHORA - timedelta(minutes=1))
+    assert activa("r08", "R01_SOS")["estado"] == "reconocida"
+    t = mover(timedelta(minutes=30))
+    await gc(imei, "SOS", t)
+    a = activa("r08", "R01_SOS")
+    assert a["estado"] == "abierta" and a["reconocida_por"] is None and a["reconocida_en"] is None
+    assert await avisos(listo, "familia") == familia + 1
+    mover(timedelta(minutes=32))
+    await tick(listo)
+    assert activa("r08", "R01_SOS")["escalada_en"] is None  # los 3 min corren desde el segundo SOS
+    mover(timedelta(minutes=33))
+    await tick(listo)
+    assert activa("r08", "R01_SOS")["escalada_en"] is not None
+
+
+async def test_oxigeno_que_empeora_avisa_y_da_3_min(listo):
+    imei = "860000000000108"
+    for i in range(3):
+        await gc(imei, "SPO2", AHORA + timedelta(seconds=i), pct=89)
+    assert activa("r08", "R07_SPO2_BAJA")["severidad"] == "atencion"
+    assert await avisos(listo, "familia") == 0
+    t = mover(timedelta(minutes=10))
+    await gc(imei, "SPO2", t, pct=80)
+    await tick(listo)
+    a = activa("r08", "R07_SPO2_BAJA")
+    assert a["severidad"] == "critica" and a["escalada_en"] is None
+    assert await avisos(listo, "familia") == 1
+    await reconocer(listo, a)
+    t = mover(timedelta(minutes=11))
+    await gc(imei, "SPO2", t, pct=80)  # otra lectura igual no la reabre
+    assert activa("r08", "R07_SPO2_BAJA")["estado"] == "reconocida"

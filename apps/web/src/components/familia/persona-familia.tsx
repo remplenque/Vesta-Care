@@ -51,7 +51,7 @@ export function AlertaUrgente({ alerta, persona, slug, vinculado, puedeGestionar
       className={cn("vidrio animate-entra rounded-xl border p-5 shadow-2 sm:p-6", reconocida ? "border-border bg-bg" : "border-crit/40 bg-crit-bg shadow-crit")}
     >
       <p className={cn("text-small font-semibold", reconocida ? "text-muted" : "text-crit")}>
-        {reconocida ? `Atendida por ${alerta.reconocida_por_nombre ?? "alguien del círculo"}` : "Urgente"} · {hace(alerta.abierta_en, ahora)}
+        {reconocida ? `Atendida por ${alerta.reconocida_por_nombre ?? "alguien del círculo"}` : "Urgente"} · {hace(alerta.pide_atencion_desde ?? alerta.abierta_en, ahora)}
       </p>
       <h2 id={`urg-${alerta.id}`} className="mt-1 font-display text-h2 font-semibold text-text">
         {nombre}: {REGLA[alerta.regla]?.familia ?? alerta.titulo}
@@ -140,7 +140,8 @@ export function HeroPersona({ p, slug, vinculado }: { p: Persona; slug: string; 
             unidad="bpm"
             ts={p.fc_ts}
             serie={serie(fc.data)}
-            noDisponible={!p.alcances.includes("vitales") ? "No autorizado" : cap.fc?.nivel === "no" ? cap.fc.nota : null}
+            noAutorizado={!p.alcances.includes("vitales")}
+            noDisponible={cap.fc?.nivel === "no" ? cap.fc.nota : null}
           />
           <MetricTile
             grande
@@ -148,7 +149,7 @@ export function HeroPersona({ p, slug, vinculado }: { p: Persona; slug: string; 
             icono={Footprints}
             valor={num(p.pasos_hoy)}
             serie={serie(pasos.data)}
-            noDisponible={!p.alcances.includes("actividad") ? "No autorizado" : null}
+            noAutorizado={!p.alcances.includes("actividad")}
             aviso={<span>Últimos 7 días</span>}
           />
           {cap.sueno?.nivel !== "no" ? (
@@ -158,7 +159,7 @@ export function HeroPersona({ p, slug, vinculado }: { p: Persona; slug: string; 
               icono={Moon}
               valor={duracionSueno(p.sueno_min)}
               ts={p.sueno_ts}
-              noDisponible={!p.alcances.includes("vitales") ? "No autorizado" : null}
+              noAutorizado={!p.alcances.includes("vitales")}
             />
           ) : (
             <MetricTile grande etiqueta="Oxígeno" icono={Droplet} valor={num(p.spo2)} unidad="%" ts={p.spo2_ts} noDisponible={cap.spo2?.nivel === "no" ? cap.spo2.nota : null} />

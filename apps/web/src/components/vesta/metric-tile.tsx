@@ -9,6 +9,7 @@ import { Tip } from "@/components/ui/tooltip";
 
 /**
  * Etiqueta, valor grande (cifras proporcionales: es un número suelto), unidad, sparkline de 24 h y "hace X min".
+ * Si la persona no lo autorizó (`noAutorizado`), se dice así.
  * Si el reloj no mide la métrica: "No disponible con este reloj" + tooltip con el porqué.
  */
 export function MetricTile({
@@ -19,6 +20,7 @@ export function MetricTile({
   ts,
   serie,
   noDisponible,
+  noAutorizado,
   aviso,
   grande,
   className,
@@ -30,6 +32,7 @@ export function MetricTile({
   ts?: string | null;
   serie?: number[];
   noDisponible?: string | null;
+  noAutorizado?: boolean;
   aviso?: ReactNode;
   grande?: boolean;
   className?: string;
@@ -47,7 +50,9 @@ export function MetricTile({
         {Icono && <Icono aria-hidden className="size-4 stroke-[1.75] text-accent-500" />}
         {etiqueta}
       </div>
-      {noDisponible ? (
+      {noAutorizado ? (
+        <p className="flex flex-1 items-center text-small text-muted">No autorizado por la persona</p>
+      ) : noDisponible ? (
         <div className="flex flex-1 items-center gap-2 text-small text-muted">
           <span>No disponible con este reloj</span>
           <Tip texto={noDisponible}>

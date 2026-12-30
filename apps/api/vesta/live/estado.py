@@ -379,6 +379,8 @@ class EstadoVivo:
     def persona_dict(self, p: PersonaVivo, completo: bool = True) -> dict[str, Any]:
         org = self.orgs[p.org_id]
         ubic_ok = "ubicacion" in p.alcances
+        # Retirar un permiso también deja de mostrar lo que ya se había medido (D-048).
+        vit_ok, act_ok = "vitales" in p.alcances, "actividad" in p.alcances
         resumen = None
         if ubic_ok and p.en_sitio is not None:
             if org.es_eleam:
@@ -395,8 +397,10 @@ class EstadoVivo:
             "ubicacion_autorizada": ubic_ok, "ubicacion_resumen": resumen, "afuera_desde": iso(p.afuera_desde),
             "zona": p.zona if ubic_ok else None, "lat": p.lat if ubic_ok else None, "lon": p.lon if ubic_ok else None,
             "precision_m": p.precision_m if ubic_ok else None, "pos_ts": iso(p.pos_ts) if ubic_ok else None,
-            "fc": p.fc, "fc_ts": iso(p.fc_ts), "spo2": p.spo2, "spo2_ts": iso(p.spo2_ts), "pasos_hoy": p.pasos_hoy,
-            "sueno_min": p.sueno_min, "sueno_ts": iso(p.sueno_ts),
+            "fc": p.fc if vit_ok else None, "fc_ts": iso(p.fc_ts) if vit_ok else None,
+            "spo2": p.spo2 if vit_ok else None, "spo2_ts": iso(p.spo2_ts) if vit_ok else None,
+            "pasos_hoy": p.pasos_hoy if act_ok else None,
+            "sueno_min": p.sueno_min if vit_ok else None, "sueno_ts": iso(p.sueno_ts) if vit_ok else None,
             "bateria": p.bateria, "en_muneca": p.en_muneca, "ultima_senal": iso(p.ultima_senal),
             "ultimo_dato": iso(p.ultimo_dato), "latencia_s": p.latencia_s, "sin_datos": p.sin_datos,
             "datos_hasta": iso(p.ultima_senal - timedelta(seconds=p.latencia_s))
@@ -420,7 +424,9 @@ class EstadoVivo:
             "persona_nombre": p.nombre_corto if p else None, "iniciales": p.iniciales if p else None,
             "habitacion": p.habitacion if p else None,
             "regla": a.regla, "titulo": REGLAS.get(a.regla, {}).get("titulo", a.regla), "severidad": a.severidad,
-            "estado": a.estado, "abierta_en": iso(a.abierta_en), "actualizada_en": iso(a.actualizada_en),
+            "estado": a.estado, "abierta_en": iso(a.abierta_en),
+            # Desde cuándo espera respuesta: cambia si la alerta empeora o se repite después de reconocida (D-047).
+            "pide_atencion_desde": (a.detalle or {}).get("pide_atencion_desde") or iso(a.abierta_en), "actualizada_en": iso(a.actualizada_en),
             "reconocida_por": str(a.reconocida_por) if a.reconocida_por else None,
             "reconocida_por_nombre": self.usuarios.get(a.reconocida_por) if a.reconocida_por else None,
             "reconocida_en": iso(a.reconocida_en),
@@ -459,6 +465,8 @@ class EstadoVivo:
             d[k] = None
         d["vista_vinculado"] = True
         d["alertas_activas"] = [a["id"] for a in self.alertas_de_persona(p.id) if a["severidad"] == "critica"]
+        if not d["alertas_activas"]:
+            d["alerta_principal"] = None  # las que no son críticas no se le muestran
         return d
 
     def alerta_para(self, rol: str, usuario_id: uuid.UUID, a: dict[str, Any]) -> dict[str, Any] | None:

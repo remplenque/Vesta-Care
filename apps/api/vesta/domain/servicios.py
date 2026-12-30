@@ -77,7 +77,9 @@ async def revocar(s: AsyncSession, c: Consentimiento, actor: str, actor_nombre: 
 
 
 def _aplicar_alcances(pid: uuid.UUID, cid: uuid.UUID | None, alcances: set[str]) -> None:
-    """Revocar tiene efecto inmediato (8.1.4): el estado en vivo limpia la ubicación al instante."""
+    """Revocar tiene efecto inmediato (8.1.4): el estado en vivo limpia la ubicación al instante.
+
+    Pulso, oxígeno, sueño y pasos los tapa `persona_dict` según los alcances vigentes."""
     p = vivo.personas.get(pid)
     if p is None:
         return

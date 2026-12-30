@@ -226,3 +226,74 @@ def test_sim_estado_y_escenarios(cliente):
 
 
 _ = uuid
+
+
+def test_no_se_puede_tomar_el_reloj_de_otra_organizacion(cliente):
+    from vesta.live.estado import vivo
+
+    marcelo = login(cliente, "marcelo@santaclara.demo")["token"]
+    suyo = next(p for p in vivo.personas.values() if vivo.orgs[p.org_id].slug == "santa-clara")
+    dueno = vivo.personas[uid("persona", "r01")]
+    r = cliente.post("/api/dispositivos", headers=h(marcelo),
+                     json={"fuente": dueno.fuente, "id_externo": dueno.id_externo, "persona_id": str(suyo.id)})
+    assert r.status_code == 409
+    assert vivo.dispositivo(dueno.fuente, dueno.id_externo)[1] == dueno.id
+
+
+def test_reasignar_un_reloj_dentro_de_la_residencia(cliente):
+    from vesta.live.estado import vivo
+
+    paula = login(cliente, "paula@losaromos.demo")["token"]
+    r01, r04 = uid("persona", "r01"), uid("persona", "r04")
+    antes = vivo.personas[r01]
+    r = cliente.post("/api/dispositivos", headers=h(paula),
+                     json={"fuente": antes.fuente, "id_externo": antes.id_externo, "persona_id": str(r04)})
+    assert r.status_code == 200
+    assert vivo.personas[r04].id_externo == antes.id_externo
+    assert vivo.personas[r01].id_externo is None  # quien lo tenía deja de mostrarlo
+    assert vivo.dispositivo(antes.fuente, antes.id_externo)[1] == r04
+
+
+def test_familiar_vinculado_no_ve_datos_del_equipo(cliente):
+    claudia = login(cliente, "claudia@familia.demo")["token"]
+    assert {o["tipo"] for o in cliente.get("/api/orgs", headers=h(claudia)).json()} == {"ELEAM"}
+    assert cliente.get("/api/orgs?tipo=FAMILIA", headers=h(claudia)).json() == []
+    for ruta in ("traslados", "camas-libres", "plan"):
+        assert cliente.get(f"/api/orgs/los-aromos/{ruta}", headers=h(claudia)).status_code == 403, ruta
+    jessica = login(cliente, "jessica@losaromos.demo")["token"]
+    for ruta in ("traslados", "camas-libres", "plan"):
+        assert cliente.get(f"/api/orgs/los-aromos/{ruta}", headers=h(jessica)).status_code == 200, ruta
+    carolina = login(cliente, "carolina@familia.demo")["token"]
+    propias = [o["slug"] for o in cliente.get("/api/orgs", headers=h(carolina)).json() if o["tipo"] == "FAMILIA"]
+    assert propias == ["fam-gonzalez"]
+
+
+def test_retirar_permisos_oculta_lo_ya_medido(cliente):
+    paula = h(login(cliente, "paula@losaromos.demo")["token"])
+    r01 = uid("persona", "r01")
+    ruta = f"/api/personas/{r01}"
+    vig = cliente.get(f"{ruta}/consentimientos", headers=paula).json()["vigente"]
+    base = {"otorgado_por": vig["otorgado_por"], "representante": vig["representante"]}
+    assert cliente.get(ruta, headers=paula).json()["fc"] is not None
+
+    def dejar(alcances):
+        assert cliente.post(f"{ruta}/consentimientos", headers=paula, json={**base, "alcances": alcances}).status_code == 200
+
+    dejar([a for a in vig["alcances"] if a != "vitales"])
+    p = cliente.get(ruta, headers=paula).json()
+    assert p["fc"] is None and p["spo2"] is None and p["sueno_min"] is None and p["pasos_hoy"] is not None
+    t = cliente.get(f"{ruta}/tendencias?metrica=fc", headers=paula).json()
+    assert t["autorizado"] is False and t["puntos"] == [] and t["resumen"]["ultimo"] is None
+    assert cliente.get(f"{ruta}/tendencias?metrica=pasos", headers=paula).json()["puntos"]
+    tipos = {e["tipo"] for e in cliente.get(f"{ruta}/eventos?limite=2000", headers=paula).json()}
+    assert "vital" not in tipos and "actividad" in tipos
+
+    actual = cliente.get(f"{ruta}/consentimientos", headers=paula).json()["vigente"]
+    cliente.post(f"/api/consentimientos/{actual['id']}/revocar", headers=paula)
+    p = cliente.get(ruta, headers=paula).json()
+    assert p["fc"] is None and p["pasos_hoy"] is None
+    assert cliente.get(f"{ruta}/eventos", headers=paula).json() == []
+    assert cliente.get(f"{ruta}/insights", headers=paula).json() == []
+
+    dejar(vig["alcances"])  # vuelve a autorizar: reaparece
+    assert cliente.get(ruta, headers=paula).json()["fc"] is not None

@@ -73,8 +73,8 @@ export function AlertCard({
               <Repeat2 aria-hidden className="size-3.5" /> {alerta.repeticiones} veces
             </span>
           )}
-          <span className="tnum ml-auto text-caption text-muted" title={hora(alerta.abierta_en)}>
-            {hace(alerta.abierta_en, ahora)}
+          <span className="tnum ml-auto text-caption text-muted" title={hora(alerta.pide_atencion_desde ?? alerta.abierta_en)}>
+            {hace(alerta.pide_atencion_desde ?? alerta.abierta_en, ahora)}
           </span>
         </div>
         <button

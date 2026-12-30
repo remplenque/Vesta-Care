@@ -143,7 +143,8 @@ export interface Persona {
   datos_hasta?: string | null;
   dispositivo?: DispositivoResumen | null;
   alertas_activas?: string[];
-  alerta_principal?: Alerta | null;
+  /** Título de la alerta más grave. La alerta completa está en el estado en vivo: `alertaPrincipal()`. */
+  alerta_principal?: string | null;
   capacidades?: Record<string, Capacidad>;
   bloqueo?: "conexion_inactiva" | "sin_permiso";
 }
@@ -160,6 +161,8 @@ export interface Alerta {
   severidad: Severidad;
   estado: EstadoAlerta;
   abierta_en: string;
+  /** Desde cuándo espera respuesta: cambia si empeora o se repite después de reconocida. */
+  pide_atencion_desde?: string;
   actualizada_en: string;
   reconocida_por?: string | null;
   reconocida_por_nombre?: string | null;
@@ -268,6 +271,7 @@ export interface Tendencia {
   limitado_por_plan: boolean;
   historial_dias: number;
   disponible: boolean;
+  autorizado: boolean;
 }
 
 export interface Insight {

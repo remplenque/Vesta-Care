@@ -16,7 +16,7 @@ from ..core.config import planes_cfg
 from ..core.db import get_session
 from ..core.permisos import INVITA, exigir, prohibido, rol_en_org
 from ..core.tiempo import ahora, tz_local
-from ..domain.catalogo import FUENTE_INFO, REGLAS, ROL_VINCULADO, ROLES_ELEAM
+from ..domain.catalogo import FUENTE_INFO, REGLAS, ROL_VINCULADO, ROLES_ELEAM, ROLES_FAMILIA
 from ..domain.models import (
     Alerta,
     Auditoria,
@@ -36,6 +36,9 @@ from ..live.estado import iso, vivo
 router = APIRouter(prefix="/api", tags=["organizaciones"])
 
 
+EQUIPO = ROLES_ELEAM | ROLES_FAMILIA  # todos menos el familiar vinculado
+
+
 def _local(t: datetime | None) -> str:
     return t.astimezone(tz_local()).strftime("%Y-%m-%d %H:%M") if t else ""
 
@@ -43,7 +46,9 @@ def _local(t: datetime | None) -> str:
 @router.get("/orgs")
 async def listar_orgs(tipo: str | None = None, ctx: Ctx = Depends(usuario_actual)) -> list[dict]:
     """Destinos posibles de un traslado (ELEAM) y organizaciones propias."""
-    return [o.resumen() for o in vivo.orgs.values() if tipo is None or o.tipo == tipo]
+    # Las residencias son públicas; una organización de familia es la casa de alguien: solo la ve quien pertenece.
+    return [o.resumen() for o in vivo.orgs.values()
+            if (o.es_eleam or ctx.rol(o.id) is not None) and (tipo is None or o.tipo == tipo)]
 
 
 @router.get("/orgs/{org}/vivo")
@@ -179,11 +184,12 @@ async def org_bitacora(org: str, desde: datetime | None = None, hasta: datetime 
     desde = desde or ahora() - timedelta(days=7)
     q = _filtro_alertas(select(Alerta).where(Alerta.organizacion_id == o.id), desde, hasta, regla, estado)
     alertas = [vivo.alerta_dict(a) for a in (await s.execute(q.order_by(Alerta.abierta_en.desc()))).scalars()]
-    claves = ("consentimiento_version", "revocar", "trasladar", "trasladar_solicitud", "editar_plano", "escalar_alerta")
+    claves = ("consentimiento_version", "revocar", "trasladar", "trasladar_solicitud", "editar_plano", "escalar_alerta",
+              "reabrir_alerta")
     hitos = (await s.execute(select(Auditoria).where(Auditoria.organizacion_id == o.id, Auditoria.accion.in_(claves),
                                                      Auditoria.ts >= desde).order_by(Auditoria.ts.desc()).limit(100))).scalars()
     resueltas = [a for a in alertas if a["estado"] == "resuelta" and a["reconocida_en"]]
-    tiempos = [(datetime.fromisoformat(a["reconocida_en"]) - datetime.fromisoformat(a["abierta_en"])).total_seconds() / 60
+    tiempos = [(datetime.fromisoformat(a["reconocida_en"]) - datetime.fromisoformat(a["pide_atencion_desde"])).total_seconds() / 60
                for a in resueltas if a["resuelta_por"]]
     return {
         "alertas": alertas,
@@ -210,7 +216,8 @@ async def org_bitacora_csv(org: str, desde: datetime | None = None, hasta: datet
                 "reconocida", "min_hasta_reconocer", "resuelta_por", "resuelta", "tipo_resolucion", "nota", "escalada"])
     for a in (await s.execute(q.order_by(Alerta.abierta_en))).scalars():
         p = vivo.personas.get(a.persona_id)
-        mins = round((a.reconocida_en - a.abierta_en).total_seconds() / 60, 1) if a.reconocida_en else ""
+        desde_a = datetime.fromisoformat(vivo.alerta_dict(a)["pide_atencion_desde"])
+        mins = round((a.reconocida_en - desde_a).total_seconds() / 60, 1) if a.reconocida_en else ""
         w.writerow([_local(a.abierta_en), p.nombre_corto if p else "", p.habitacion if p else "", a.regla,
                     REGLAS.get(a.regla, {}).get("titulo", a.regla), a.severidad, a.estado, a.zona or "",
                     vivo.usuarios.get(a.reconocida_por, "") if a.reconocida_por else "", _local(a.reconocida_en), mins,
@@ -270,7 +277,7 @@ async def invitar(org: str, body: InvitacionIn, ctx: Ctx = Depends(usuario_actua
 @router.get("/orgs/{org}/traslados")
 async def org_traslados(org: str, ctx: Ctx = Depends(usuario_actual), s: AsyncSession = Depends(get_session)) -> list[dict]:
     o = await resolver_org(s, org)
-    rol_en_org(ctx, o.id)
+    exigir(ctx, o.id, EQUIPO, "Solo el equipo puede ver los traslados")
     filas = (await s.execute(select(Traslado).where((Traslado.org_destino_id == o.id) | (Traslado.org_origen_id == o.id))
                              .order_by(Traslado.creado_en.desc()))).scalars().all()
     out = []
@@ -289,7 +296,7 @@ async def org_traslados(org: str, ctx: Ctx = Depends(usuario_actual), s: AsyncSe
 @router.get("/orgs/{org}/camas-libres")
 async def camas_libres(org: str, ctx: Ctx = Depends(usuario_actual), s: AsyncSession = Depends(get_session)) -> list[dict]:
     o = await resolver_org(s, org)
-    rol_en_org(ctx, o.id)
+    exigir(ctx, o.id, EQUIPO, "Solo el equipo puede ver las camas libres")
     info = vivo.orgs[o.id]
     ocupadas = {(p.habitacion, p.cama) for p in vivo.personas_de(o.id)}
     libres = []
@@ -308,7 +315,7 @@ async def planes() -> dict:
 @router.get("/orgs/{org}/plan")
 async def org_plan(org: str, ctx: Ctx = Depends(usuario_actual), s: AsyncSession = Depends(get_session)) -> dict:
     o = await resolver_org(s, org)
-    rol_en_org(ctx, o.id)
+    exigir(ctx, o.id, EQUIPO, "Solo el equipo puede ver el plan de la organización")
     personas = vivo.personas_de(o.id)
     vinc = [v for v in vivo.vinculos if v.persona_id in {p.id for p in personas}]
     activas = sum(v.conexion_familia_activa for v in vinc)

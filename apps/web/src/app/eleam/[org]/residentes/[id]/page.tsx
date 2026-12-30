@@ -31,6 +31,7 @@ export default function Ficha() {
   if (!p) return <Pagina><div className="h-96 rounded-xl bg-bg" aria-busy="true" /></Pagina>;
   const cap = p.capacidades ?? {};
   const serie = (d?: { puntos: { valor: number }[] }) => d?.puntos.map((x) => x.valor);
+  const sinVitales = p.monitoreado && !p.alcances.includes("vitales");
   const fueraFc = p.fc != null && ficha && (p.fc > ficha.umbrales.fc_alta_bpm || p.fc < ficha.umbrales.fc_baja_bpm);
   return (
     <Pagina>
@@ -76,6 +77,7 @@ export default function Ficha() {
           unidad="bpm"
           ts={p.fc_ts}
           serie={serie(fc.data)}
+          noAutorizado={sinVitales}
           noDisponible={cap.fc?.nivel === "no" ? cap.fc.nota : null}
           aviso={fueraFc ? <span className="font-medium text-warn">Fuera de rango</span> : undefined}
         />
@@ -86,9 +88,10 @@ export default function Ficha() {
           unidad="%"
           ts={p.spo2_ts}
           serie={serie(spo2.data)}
+          noAutorizado={sinVitales}
           noDisponible={cap.spo2?.nivel === "no" ? cap.spo2.nota : null}
         />
-        <MetricTile etiqueta="Pasos hoy" icono={Footprints} valor={num(p.pasos_hoy)} serie={serie(pasos.data)} noDisponible={cap.pasos?.nivel === "no" ? cap.pasos.nota : null} />
+        <MetricTile etiqueta="Pasos hoy" icono={Footprints} valor={num(p.pasos_hoy)} serie={serie(pasos.data)} noAutorizado={p.monitoreado && !p.alcances.includes("actividad")} noDisponible={cap.pasos?.nivel === "no" ? cap.pasos.nota : null} />
         <MetricTile
           etiqueta="Batería"
           icono={BatteryMedium}

@@ -6,7 +6,7 @@ import { cn } from "@/lib/cn";
 import { hace, nombreZona, num, REGLA } from "@/lib/formato";
 import { useAhora } from "@/lib/reloj";
 import type { Persona, Zona } from "@/lib/tipos";
-import { useVivo } from "@/lib/vivo";
+import { alertaPrincipal, useVivo } from "@/lib/vivo";
 import { Button } from "@/components/ui/button";
 import { PersonaAvatar } from "@/components/vesta/persona-avatar";
 import { StatusBadge } from "@/components/vesta/status-badge";
@@ -32,7 +32,7 @@ export function PanelPersona({
   puedeGestionar: boolean;
 }) {
   const ahora = useAhora(15000);
-  const alerta = useVivo((s) => (alertaId ? s.alertas[alertaId] : null)) ?? p.alerta_principal ?? null;
+  const alerta = useVivo((s) => (alertaId ? s.alertas[alertaId] : null) ?? alertaPrincipal(s.alertas, p.id));
   const [resolver, setResolver] = useState<Alerta | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const ref = useRef<HTMLElement>(null);
@@ -72,7 +72,7 @@ export function PanelPersona({
           <p className="text-caption font-medium text-muted">{alerta.estado === "reconocida" ? `Reconocida por ${alerta.reconocida_por_nombre}` : "Alerta abierta"}</p>
           <p className="mt-0.5 text-body font-semibold">{REGLA[alerta.regla]?.corto ?? alerta.titulo}</p>
           <p className="text-small text-muted">
-            {nombreZona(zonas, alerta.zona ?? alerta.habitacion)} · {hace(alerta.abierta_en, ahora)}
+            {nombreZona(zonas, alerta.zona ?? alerta.habitacion)} · {hace(alerta.pide_atencion_desde ?? alerta.abierta_en, ahora)}
           </p>
           {puedeGestionar && (
             <div className="mt-3 flex gap-2">

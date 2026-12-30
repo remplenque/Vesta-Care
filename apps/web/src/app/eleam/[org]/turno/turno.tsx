@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { Tabs } from "radix-ui";
 import { useMemo, useState } from "react";
 import { cn } from "@/lib/cn";
-import { useVivo } from "@/lib/vivo";
+import { alertaPrincipal, useVivo } from "@/lib/vivo";
 import type { Alerta, Plano } from "@/lib/tipos";
 import { AlertQueue } from "@/components/vesta/alertas";
 import { ResidentStrip } from "@/components/vesta/resident-strip";
@@ -74,7 +74,7 @@ export function Turno({ slug, panelInicial = "alertas" }: { slug: string; panelI
   const elegirPersona = (id: string) => {
     const p = personasMap[id];
     setSeleccion(id);
-    setAlertaSel(p?.alerta_principal?.id ?? null);
+    setAlertaSel(alertaPrincipal(alertasMap, id)?.id ?? null);
     setFoco(p ? (pro ? p.zona : p.habitacion) ?? null : null);
   };
 

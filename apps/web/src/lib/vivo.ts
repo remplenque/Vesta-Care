@@ -25,6 +25,8 @@ interface EstadoVivo {
   usuarioId: string | null;
   aplicar: (m: MensajeWs) => void;
   setConexion: (c: Conexion, error?: string | null) => void;
+  /** Cambió la sesión: no queda nada de la persona anterior. */
+  vaciar: () => void;
   reiniciar: (slug: string, usuarioId: string | null) => void;
 }
 
@@ -39,6 +41,18 @@ function ordenar(personas: Record<string, Persona>) {
     )
     .map((p) => p.id);
 }
+
+const VACIO = {
+  org: null,
+  rol: null,
+  plano: null,
+  personas: {},
+  orden: [],
+  alertas: {},
+  eventos: {},
+  notificaciones: [],
+  conexion: "conectando",
+} satisfies Partial<EstadoVivo>;
 
 export const useVivo = create<EstadoVivo>((set, get) => ({
   slug: null,
@@ -57,9 +71,10 @@ export const useVivo = create<EstadoVivo>((set, get) => ({
   pulso: 0,
   usuarioId: null,
   setConexion: (conexion, error = null) => set({ conexion, error }),
+  vaciar: () => set({ slug: null, usuarioId: null, ...VACIO }),
   reiniciar: (slug, usuarioId) => {
     if (get().slug === slug && get().usuarioId === usuarioId) return;
-    set({ slug, usuarioId, org: null, rol: null, plano: null, personas: {}, orden: [], alertas: {}, eventos: {}, conexion: "conectando" });
+    set({ slug, usuarioId, ...VACIO });
   },
   aplicar: (m) => {
     const s = get();
@@ -128,3 +143,7 @@ export function alertasOrdenadas(alertas: Record<string, Alerta>): Alerta[] {
       a.abierta_en.localeCompare(b.abierta_en),
   );
 }
+
+/** La alerta que manda para una persona: la primera de su cola. */
+export const alertaPrincipal = (alertas: Record<string, Alerta>, personaId: string): Alerta | null =>
+  alertasOrdenadas(alertas).find((a) => a.persona_id === personaId) ?? null;

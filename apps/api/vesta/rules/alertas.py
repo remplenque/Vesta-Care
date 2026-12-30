@@ -13,6 +13,9 @@ from ..domain.catalogo import REGLAS, SEVERIDAD_ORDEN
 from ..domain.models import Alerta, Auditoria, Notificacion
 from ..live.estado import PersonaVivo, vivo
 
+# Cada evento es un hecho nuevo (otra caída, otro SOS), no una lectura más de lo mismo.
+EVENTOS_PUNTUALES = {"R01_SOS", "R02_CAIDA", "R03_FUGA"}
+
 
 def _titulo(regla: str) -> str:
     return REGLAS.get(regla, {}).get("titulo", regla)
@@ -36,12 +39,22 @@ async def abrir_o_actualizar(
         assert a is not None
         a.actualizada_en = t
         a.repeticiones = (a.repeticiones or 1) + 1
-        if SEVERIDAD_ORDEN[severidad] > SEVERIDAD_ORDEN[a.severidad]:
+        empeoro = SEVERIDAD_ORDEN[severidad] > SEVERIDAD_ORDEN[a.severidad]
+        if empeoro:
             a.severidad = severidad
-            if a.estado == "reconocida" and severidad == "critica":
-                a.estado = "abierta"  # empeoró: vuelve a pedir atención
+        # Un hecho nuevo tras reconocer; uno atrasado, de antes de reconocer, ya lo vio el equipo.
+        otra_vez = regla in EVENTOS_PUNTUALES and a.estado == "reconocida" and (a.reconocida_en is None or ts > a.reconocida_en)
+        pide_atencion = severidad == "critica" and (empeoro or otra_vez)
         if detalle:
             a.detalle = {**(a.detalle or {}), **detalle}
+        if pide_atencion:
+            # Vuelve a empezar: abierta, sin reconocer, y los 3 min del escalamiento corren desde ahora (D-047).
+            if a.estado == "reconocida":
+                s.add(Auditoria(ts=t, actor="sistema", accion="reabrir_alerta", persona_id=p.id, organizacion_id=p.org_id,
+                                detalle={"alerta_id": str(a.id), "regla": regla,
+                                         "reconocida_por": str(a.reconocida_por) if a.reconocida_por else None}))
+            a.estado, a.reconocida_por, a.reconocida_en, a.escalada_en = "abierta", None, None, None
+            a.detalle = {**(a.detalle or {}), "pide_atencion_desde": t.isoformat()}
         if zona:
             a.zona = zona
         await s.flush()
@@ -49,6 +62,8 @@ async def abrir_o_actualizar(
         vivo.alertas[a.id] = d
         vivo.encolar(p.org_id, {"t": "alerta", "accion": "actualizada", "alerta": d}, p.id)
         vivo.encolar_persona(p)
+        if pide_atencion:
+            await _avisar_familia(s, p, a)
         return d, "actualizada"
 
     a = Alerta(
