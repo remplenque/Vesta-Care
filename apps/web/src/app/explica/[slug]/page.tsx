@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Maximize2 } from "lucide-react";
+import { Marco } from "./marco";
 import { EXPLICADORES, explicador } from "@/lib/explicadores";
 
 export function generateStaticParams() {
@@ -24,11 +25,11 @@ export default async function Pieza({ params }: PageProps<"/explica/[slug]">) {
           <ArrowLeft aria-hidden className="size-4" /> Explicadores
         </Link>
         <h1 className="min-w-0 flex-1 truncate font-display text-body font-semibold">{e.titulo}</h1>
-        <a href={src} target="_blank" rel="noopener" className="inline-flex h-10 items-center gap-1.5 rounded-md px-2 text-small text-muted hover:bg-surface-2 hover:text-text">
+        <a href={src} target="_blank" rel="noopener" className="inline-flex h-10 items-center gap-1.5 rounded-md px-2 text-small text-muted max-sm:h-11 max-sm:min-w-11 max-sm:justify-center hover:bg-surface-2 hover:text-text">
           <Maximize2 aria-hidden className="size-4" /> <span className="max-sm:sr-only">Pantalla completa</span>
         </a>
       </header>
-      <iframe src={src} title={e.titulo} className="min-h-0 w-full flex-1 border-0 bg-bg" sandbox="allow-scripts allow-same-origin" />
+      <Marco src={src} titulo={e.titulo} webgl={e.webgl} />
     </div>
   );
 }

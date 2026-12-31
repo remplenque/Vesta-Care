@@ -11,7 +11,7 @@
     "e2e": "playwright test",
     "capturas": "node scripts/capturas.mjs",
     "marca": "node scripts/marca.mjs",
-    "explicadores": "node scripts/explicadores/como-funciona.build.mjs && node scripts/explicadores/pulso-optico.build.mjs && node scripts/explicadores/dotacion-turno.build.mjs",
+    "explicadores": "node scripts/explicadores/como-funciona.build.mjs && node scripts/explicadores/pulso-optico.build.mjs && node scripts/explicadores/dotacion-turno.build.mjs && node scripts/explicadores/ajustes.mjs",
     "rendimiento": "node scripts/rendimiento.mjs",
     "capturas:escenarios": "node scripts/capturas-escenarios.mjs",
     "test": "vitest run"

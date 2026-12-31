@@ -201,7 +201,14 @@ html,body{margin:0;height:100%;background:#f3f2ef;color:#1f2328;font:14px/1.5 In
 .vc-eyebrow,.vc-rot,.vc-tour,.vc-num,.vc-etapas li::before{font-family:'JetBrains Mono',monospace!important}
 
 </style>
-</head>
+<style id="vesta-ajustes">
+@media (max-width:820px){
+.vc-tour{top:10px;max-width:calc(100% - 28px);white-space:nowrap;letter-spacing:.6px;font-size:9px}
+.vc-cab{top:48px}.vc-cab h1{font-size:18px;margin:6px 0 0}
+.vc-etapas{top:112px;left:10px;right:10px;display:grid;grid-template-columns:repeat(4,1fr)}
+.vc-etapas li{padding:30px 6px 6px;font-size:12px;line-height:1.25;text-align:center}
+.vc-etapas li::before{left:50%;top:6px;transform:translateX(-50%)}
+}</style></head>
 <body>
 <div id="app"></div>
 <script type="module">

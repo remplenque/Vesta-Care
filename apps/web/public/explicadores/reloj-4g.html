@@ -7,11 +7,22 @@
 <meta name="description" content="Un reloj 4G con botón SOS abierto por capas: qué lleva dentro y cuánto dura la batería según cada cuánto reporta.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  "three": "/explicadores/lib/three-0.170.js",
+  "three/addons/controls/OrbitControls.js": "/explicadores/lib/three-0.170.js",
+  "three/addons/postprocessing/EffectComposer.js": "/explicadores/lib/three-0.170.js",
+  "three/addons/postprocessing/RenderPass.js": "/explicadores/lib/three-0.170.js",
+  "three/addons/postprocessing/GTAOPass.js": "/explicadores/lib/three-0.170.js",
+  "three/addons/postprocessing/UnrealBloomPass.js": "/explicadores/lib/three-0.170.js",
+  "three/addons/postprocessing/OutputPass.js": "/explicadores/lib/three-0.170.js",
+  "three/addons/postprocessing/ShaderPass.js": "/explicadores/lib/three-0.170.js",
+  "three/addons/loaders/RGBELoader.js": "/explicadores/lib/three-0.170.js",
+  "three/addons/geometries/RoundedBoxGeometry.js": "/explicadores/lib/three-0.170.js",
+  "three/addons/shaders/HorizontalBlurShader.js": "/explicadores/lib/three-0.170.js",
+  "three/addons/shaders/VerticalBlurShader.js": "/explicadores/lib/three-0.170.js",
+  "three/addons/utils/BufferGeometryUtils.js": "/explicadores/lib/three-0.170.js"
 } }
 </script>
 <style>
@@ -19,7 +30,10 @@
 .lab-bar>div{background:#7c6fae!important}
 .lab-ctl input[type=range]{accent-color:#7c6fae}
 </style>
-</head>
+<style id="vesta-ajustes">
+.lab-prompt,.lab-pills{display:none!important}
+@media (max-width:760px){.lab-no,.lab-title{display:none}.lab-side{bottom:136px}.lab-metric{margin-top:0}}
+@media (pointer:coarse){.lab-modes kbd{display:none}.lab-modes button{min-height:40px}}</style></head>
 <body>
 <!-- lab-kit:start -->
 <script type="module">
@@ -886,7 +900,7 @@ export class Lab {
     const az = THREE.MathUtils.degToRad(v.az), el = THREE.MathUtils.degToRad(v.el)
     this.camera.fov = v.fov ?? 30
     // shift the frame so the subject sits left of the side column
-    this.camera.setViewOffset(innerWidth, innerHeight, -(v.frameX ?? 0) * innerWidth, 0, innerWidth, innerHeight)
+    this.camera.setViewOffset(innerWidth, innerHeight, innerWidth <= 760 ? 0 : -(v.frameX ?? 0) * innerWidth, innerWidth <= 760 ? innerHeight * 0.24 : 0, innerWidth, innerHeight)
     this.camera.position.set(t.x + d * Math.cos(el) * Math.sin(az), t.y + d * Math.sin(el), t.z + d * Math.cos(el) * Math.cos(az))
     this.controlsOrbit.target.copy(t)
     this.camera.lookAt(t)
