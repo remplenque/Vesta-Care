@@ -5,6 +5,7 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 import { avisar } from "@/lib/avisos";
 import { cn } from "@/lib/cn";
+import { conPrevio } from "@/lib/previo";
 import { ALCANCE, fecha, fechaHora } from "@/lib/formato";
 import type { Alcance, Consentimiento } from "@/lib/tipos";
 import { Button } from "@/components/ui/button";
@@ -36,7 +37,19 @@ const ACCION: Record<string, string> = {
   ver_persona: "Abrió la ficha",
   evento_rechazado_consentimiento: "Dato descartado por falta de permiso",
   exportar_bitacora: "Exportó la bitácora",
-  trasladar: "Traslado",
+  trasladar: "Traslado completado",
+  trasladar_solicitud: "Solicitud de traslado",
+  trasladar_rechazo: "Traslado rechazado",
+  trasladar_retiro: "Solicitud de traslado retirada",
+  asignar_dispositivo: "Asignó un reloj",
+  configurar_vinculo: "Cambió la conexión de un familiar",
+  invitar: "Invitó a alguien",
+  cancelar_invitacion: "Canceló una invitación",
+  quitar_acceso: "Quitó un acceso",
+  reconocer_alerta: "Reconoció una alerta",
+  resolver_alerta: "Resolvió una alerta",
+  reabrir_alerta: "Alerta reabierta",
+  escalar_alerta: "Alerta escalada a la dirección",
 };
 
 /** Pantalla de consentimiento (spec 8.2) en pasos: quién otorga → alcances → confirmar. */
@@ -57,7 +70,7 @@ export function ConsentimientoEditor({
     queryFn: () => api<DatosConsent>(`personas/${personaId}/consentimientos`),
   });
   const { data: auditoria } = useQuery({
-    queryKey: ["auditoria", slug, personaId, data?.versiones.length],
+    ...conPrevio(["auditoria", personaId, slug, data?.versiones.length]),
     queryFn: () => api<Auditoria[]>(`orgs/${slug}/auditoria?persona=${personaId}&limite=15`),
     enabled: !!verAuditoria,
     retry: false,
@@ -91,10 +104,15 @@ export function ConsentimientoEditor({
     if (on) n.add(a);
     else n.delete(a);
     setAlcances(n);
+    setError(null);
   };
   const siguiente = () => {
     if (paso === 0 && otorga === "representante" && (rep.nombre.trim().length < 3 || rep.parentesco.trim().length < 3)) {
       setError("Escribe el nombre y el parentesco de quien representa a la persona.");
+      return;
+    }
+    if (paso === 1 && alcances.size === 0) {
+      setError(v ? "Elige al menos un permiso. Para no compartir nada, usa «Revocar todo»." : "Elige al menos un permiso para empezar a monitorear.");
       return;
     }
     setError(null);
@@ -129,7 +147,10 @@ export function ConsentimientoEditor({
       await api(`consentimientos/${v.id}/revocar`, { method: "POST" });
       avisar("Revocaste el consentimiento. Vesta dejó de recibir datos de esta persona.", "info");
       setRevocar(false);
+      setPaso(0);
+      setError(null);
       await refetch();
+      qc.invalidateQueries({ queryKey: ["ficha", personaId] });
     } catch (e) {
       avisar((e as Error).message, "error");
     } finally {
@@ -138,8 +159,10 @@ export function ConsentimientoEditor({
   };
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <section className="vidrio rounded-xl border border-border bg-bg shadow-1">
+    <div className="@container">
+    {/* Mide su propio ancho: la misma tarjeta vive sola en la familia y junto a la lista de residentes en el ELEAM. */}
+    <div className="grid grid-cols-1 gap-6 @4xl:grid-cols-[minmax(0,1fr)_320px]">
+      <section className="@container vidrio rounded-xl border border-border bg-bg shadow-1">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border p-5">
           <div>
             <p className="flex items-center gap-2 text-small text-muted">
@@ -170,7 +193,7 @@ export function ConsentimientoEditor({
                   >
                     {i < paso ? <Check aria-hidden className="size-4" /> : i + 1}
                   </span>
-                  <span className={cn("whitespace-nowrap text-small", i === paso ? "font-semibold text-text" : "hidden text-muted sm:inline")}>{t}</span>
+                  <span className={cn("whitespace-nowrap text-small", i === paso ? "font-semibold text-text" : "hidden text-muted @xl:inline")}>{t}</span>
                   {i < PASOS.length - 1 && <span aria-hidden className="h-px flex-1 bg-border" />}
                 </li>
               ))}
@@ -179,10 +202,10 @@ export function ConsentimientoEditor({
               {paso === 0 && (
                 <fieldset className="flex flex-col gap-4">
                   <legend className="mb-3 text-body font-semibold">¿Quién da el permiso?</legend>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 @md:grid-cols-2">
                     {(
                       [
-                        ["persona", `${nombre.split(" ")[0]}, la persona`, "Lo decide ella misma."],
+                        ["persona", `${nombre.split(" ")[0]}, la persona`, "Decide por su cuenta."],
                         ["representante", "Su representante", "Un familiar o tutor con respaldo (poder, curaduría)."],
                       ] as const
                     ).map(([val, t, d]) => (
@@ -202,7 +225,7 @@ export function ConsentimientoEditor({
                     ))}
                   </div>
                   {otorga === "representante" && (
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-3 @lg:grid-cols-3">
                       <Campo etiqueta="Nombre del representante">
                         {(p) => <Input {...p} value={rep.nombre} name="representante" onChange={(e) => setRep({ ...rep, nombre: e.target.value })} autoComplete="off" />}
                       </Campo>
@@ -228,7 +251,7 @@ export function ConsentimientoEditor({
                   <p className="text-body">
                     Otorga: <strong>{otorga === "persona" ? nombre : `${rep.nombre} (${rep.parentesco})`}</strong>
                   </p>
-                  <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <ul className="grid grid-cols-1 gap-2 @lg:grid-cols-2">
                     {data.alcances_posibles.map((a) => (
                       <li
                         key={a}
@@ -254,7 +277,10 @@ export function ConsentimientoEditor({
                 </p>
               )}
               <div className="mt-6 flex justify-between gap-2">
-                <Button variant="ghost" onClick={() => setPaso((p) => Math.max(0, p - 1))} disabled={paso === 0}>
+                <Button variant="ghost" onClick={() => {
+                    setError(null);
+                    setPaso((p) => Math.max(0, p - 1));
+                  }} disabled={paso === 0}>
                   Atrás
                 </Button>
                 {paso < 2 ? (
@@ -344,6 +370,7 @@ export function ConsentimientoEditor({
           </div>
         </DialogContent>
       </Dialog>
+    </div>
     </div>
   );
 }

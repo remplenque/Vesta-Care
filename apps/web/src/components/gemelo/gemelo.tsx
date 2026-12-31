@@ -109,7 +109,7 @@ export default function Gemelo(props: PropsGemelo) {
       {/* El lienzo se rearma al cambiar de modo o de tema: los colores, luces y texturas salen de los tokens. */}
       <Canvas
         key={`${props.modo}-${tema}`}
-        shadows
+        shadows="percentage"
         flat
         orthographic={orto}
         dpr={[1, 2]}
@@ -137,8 +137,8 @@ export default function Gemelo(props: PropsGemelo) {
                     : s === "atencion"
                       ? "rounded-full border border-warn/60 bg-fondo/85 px-2 py-0.5 text-caption font-semibold text-warn shadow-1"
                       : z.tipo === "habitacion"
-                        ? "text-caption font-medium text-muted opacity-0 transition-opacity duration-[var(--dur)] group-data-[cerca=1]/capa:opacity-100"
-                        : "text-caption font-medium text-muted",
+                        ? "halo text-caption font-medium text-text opacity-0 transition-opacity duration-[var(--dur)] group-data-[cerca=1]/capa:opacity-100"
+                        : "halo text-caption font-medium text-text",
                 )}
                 style={{ visibility: "hidden" }}
               >
@@ -147,7 +147,7 @@ export default function Gemelo(props: PropsGemelo) {
             );
           })}
         {(props.plano.exterior ?? []).map((e) => (
-          <span key={e.id} ref={enlazar(`e:${e.id}`)} className="absolute left-0 top-0 whitespace-nowrap text-caption font-medium text-muted" style={{ visibility: "hidden" }}>
+          <span key={e.id} ref={enlazar(`e:${e.id}`)} className="absolute left-0 top-0 halo whitespace-nowrap text-caption font-medium text-text" style={{ visibility: "hidden" }}>
             {e.nombre}
           </span>
         ))}
@@ -159,7 +159,7 @@ export default function Gemelo(props: PropsGemelo) {
             tabIndex={-1}
             onClick={() => props.onSeleccionar?.(p.id)}
             className={cn(
-              "pointer-events-auto absolute left-0 top-0 grid cursor-pointer place-items-center rounded-full bg-fondo p-0.5 shadow-2 will-change-transform",
+              "pointer-events-auto absolute left-0 top-0 grid cursor-pointer place-items-center rounded-full bg-fondo p-0.5 shadow-2 will-change-transform after:absolute after:-inset-1 after:rounded-full",
               props.seleccion === p.id && "z-10 shadow-focus",
             )}
             style={{ visibility: "hidden" }}

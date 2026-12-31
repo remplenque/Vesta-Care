@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { duracionSueno, enZona, hace, hora, minutosDesde, num } from "./formato";
+import { duracionSueno, enZona, hace, hora, marcaCuidado, minutosDesde, num, textoSenal } from "./formato";
 
 const AHORA = Date.parse("2026-12-09T15:00:00Z");
 const antes = (min: number) => new Date(AHORA - min * 60_000).toISOString();
@@ -46,4 +46,21 @@ describe("formato es-CL", () => {
     expect(duracionSueno(480)).toBe("8 h");
     expect(duracionSueno(null)).toBe("—");
   });
+});
+
+describe("textoSenal", () => {
+  const reloj = {} as NonNullable<Parameters<typeof textoSenal>[0]["dispositivo"]>;
+  it("distingue no tener reloj, esperar la primera señal y la última recibida", () => {
+    expect(textoSenal({ dispositivo: null, ultima_senal: null }, AHORA)).toBe("Sin reloj");
+    expect(textoSenal({ dispositivo: reloj, ultima_senal: null }, AHORA)).toBe("Esperando la primera señal");
+    expect(textoSenal({ dispositivo: reloj, ultima_senal: antes(12) }, AHORA)).toBe("hace 12 min");
+  });
+});
+
+describe("marcaCuidado y duración", () => {
+  it("escribe las marcas con tilde y en minúscula o mayúscula inicial", () => {
+    expect(marcaCuidado("riesgo_caida")).toBe("riesgo de caída");
+    expect(marcaCuidado("riesgo_caida", true)).toBe("Riesgo de caída");
+  });
+  it("no llega nunca a 60 minutos", () => expect(duracionSueno(479.6)).toMatch(/^8 h/));
 });

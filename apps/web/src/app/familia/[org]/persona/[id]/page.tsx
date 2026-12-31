@@ -12,15 +12,31 @@ import { TrendPanel } from "@/components/vesta/trend-panel";
 import { Timeline } from "@/components/vesta/timeline";
 import { MatrizCapacidades } from "@/components/vesta/device-chip";
 import { ConsentBanner } from "@/components/vesta/consent";
+import { EmptyState } from "@/components/vesta/empty-state";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 
 export default function PersonaFamilia() {
   const { org, id } = useParams<{ org: string; id: string }>();
   const vivo = useVivo((s) => s.personas[id]);
   const rol = useVivo((s) => s.rol);
-  const { data: ficha } = useFicha(id);
+  const { data: ficha, error } = useFicha(id);
   const p = vivo ?? ficha;
   const vinculado = rol === "familiar_vinculado";
+  if (!p && error)
+    return (
+      <EmptyState
+        como="h1"
+        titulo="No pudimos abrir esta ficha"
+        accion={
+          <Button asChild variant="secondary">
+            <Link href={`/familia/${org}/hoy`}>Volver a Hoy</Link>
+          </Button>
+        }
+      >
+        {error.message}
+      </EmptyState>
+    );
   if (!p) return <div className="mx-auto h-96 max-w-[960px] p-6" aria-busy="true" />;
   const f = fraseEstado(p, vinculado);
   const sitio = ficha?.sitio;
@@ -65,7 +81,7 @@ export default function PersonaFamilia() {
         </section>
         <section aria-labelledby="ev-t">
           <h2 id="ev-t" className="mb-3 text-h3 font-semibold">
-            Hoy
+            Lo último
           </h2>
           <div className="vidrio rounded-lg border border-border bg-bg p-4">
             <Timeline personaId={id} limite={10} />

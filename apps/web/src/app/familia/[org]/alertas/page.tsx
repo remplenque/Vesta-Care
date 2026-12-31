@@ -44,7 +44,7 @@ export default function AlertasFamilia() {
               </p>
               <p className="text-caption text-muted">
                 {fechaHora(a.abierta_en)}
-                {a.estado === "resuelta" ? ` · ${RES[a.tipo_resolucion ?? ""] ?? "Resuelta"}${a.resuelta_por_nombre ? ` por ${a.resuelta_por_nombre}` : ""}` : a.estado === "reconocida" ? ` · La está viendo ${a.reconocida_por_nombre}` : ""}
+                {a.estado === "resuelta" ? ` · ${RES[a.tipo_resolucion ?? ""] ?? "Resuelta"}${a.resuelta_por_nombre ? ` por ${a.resuelta_por_nombre}` : ""}` : a.estado === "reconocida" ? ` · A cargo de ${a.reconocida_por_nombre ?? "alguien del círculo"}` : ""}
               </p>
             </div>
             <span className="tnum text-caption text-muted">{hace(a.abierta_en, ahora)}</span>

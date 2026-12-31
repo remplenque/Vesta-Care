@@ -134,7 +134,7 @@ export function Entrada() {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-body font-semibold">{u.nombre}</span>
                       {u.roles.map((r) => (
-                        <span key={r.org_slug + r.rol} className="block truncate text-small text-muted">
+                        <span key={r.org_slug + r.rol + (r.persona ?? "")} className="line-clamp-2 text-small text-muted">
                           {ROL_TEXTO[r.rol] ?? r.rol}
                           {u.turno ? ` · ${TURNO_TEXTO[u.turno] ?? u.turno}` : ""} · {r.persona ? `${r.persona} en ` : ""}
                           {r.org}
@@ -158,8 +158,8 @@ export function Entrada() {
         <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6 text-small text-muted">
           <p>Vesta: la diosa romana del hogar y su fuego. Todos los datos de esta demo son ficticios.</p>
           <div className="flex gap-4">
-            <Link href="/explica" className="hover:text-text">Explicadores</Link>
-            <Link href="/_sistema" className="hover:text-text">Sistema de diseño</Link>
+            <Link href="/explica" className="inline-flex min-h-11 items-center hover:text-text">Explicadores</Link>
+            <Link href="/_sistema" className="inline-flex min-h-11 items-center hover:text-text">Sistema de diseño</Link>
           </div>
         </footer>
       </div>

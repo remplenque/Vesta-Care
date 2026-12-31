@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { cn } from "@/lib/cn";
-import { dia, fechaHora, hora, horaLocalNum, num } from "@/lib/formato";
+import { dia, duracionSueno, fechaHora, hora, horaLocalNum, num } from "@/lib/formato";
 import type { Tendencia } from "@/lib/tipos";
 import { ticksLimpios, useAncho } from "./usar-ancho";
 
@@ -10,7 +10,7 @@ const M = { l: 44, r: 16, t: 14, b: 30 };
 const NOMBRE: Record<string, string> = { fc: "Pulso", spo2: "Oxígeno", pasos: "Pasos", sueno: "Sueño" };
 
 function fmtValor(metrica: string, v: number) {
-  if (metrica === "sueno") return `${Math.floor(v / 60)} h ${Math.round(v % 60)} min`;
+  if (metrica === "sueno") return duracionSueno(v);
   if (metrica === "pasos") return num(v);
   return num(v, metrica === "spo2" ? 1 : 0);
 }
@@ -48,7 +48,8 @@ export function TrendChart({ datos, alto = 220, tabla = false }: { datos: Tenden
       }
     } else if (ref != null) hi = Math.max(hi, ref * 1.1);
     if (!Number.isFinite(lo)) [lo, hi] = [0, 1];
-    const ticks = ticksLimpios(lo, hi, 4);
+    // El sueño viene en minutos pero se lee en horas: las marcas se calculan en horas enteras o medias.
+    const ticks = datos.metrica === "sueno" ? ticksLimpios(lo / 60, hi / 60, 4).map((t) => t * 60) : ticksLimpios(lo, hi, 4);
     const y0 = ticks[0];
     const y1 = ticks[ticks.length - 1];
     const y = (v: number) => M.t + (1 - (v - y0) / (y1 - y0 || 1)) * h;
@@ -126,7 +127,7 @@ export function TrendChart({ datos, alto = 220, tabla = false }: { datos: Tenden
   })();
   const etiquetasX = !barras && !diario && pts.length > 1 ? marcasHora : porIndice;
   const nombre = NOMBRE[datos.metrica];
-  const resumen = `${nombre}, ${datos.rango === "24h" ? "últimas 24 horas" : datos.rango === "7d" ? "últimos 7 días" : "últimos 30 días"}. Promedio ${fmtValor(datos.metrica, datos.resumen.promedio ?? 0)} ${datos.unidad}, mínimo ${fmtValor(datos.metrica, datos.resumen.min ?? 0)}, máximo ${fmtValor(datos.metrica, datos.resumen.max ?? 0)}.`;
+  const resumen = `${nombre}, ${datos.rango === "24h" ? "últimas 24 horas" : datos.rango === "7d" ? "últimos 7 días" : "últimos 30 días"}. Promedio ${fmtValor(datos.metrica, datos.resumen.promedio ?? 0)}${datos.metrica === "sueno" ? "" : ` ${datos.unidad}`}, mínimo ${fmtValor(datos.metrica, datos.resumen.min ?? 0)}, máximo ${fmtValor(datos.metrica, datos.resumen.max ?? 0)}.`;
   const pf = foco != null ? pts[foco] : null;
 
   if (tabla)
@@ -136,9 +137,9 @@ export function TrendChart({ datos, alto = 220, tabla = false }: { datos: Tenden
           <caption className="sr-only">{resumen}</caption>
           <thead className="sticky top-0 bg-surface text-left text-caption text-muted">
             <tr>
-              <th className="px-3 py-2 font-medium">{diario ? "Día" : "Hora"}</th>
-              <th className="px-3 py-2 text-right font-medium">{barras ? "Total" : "Promedio"}</th>
-              {!barras && <th className="px-3 py-2 text-right font-medium">Mín – Máx</th>}
+              <th scope="col" className="px-3 py-2 font-medium">{diario ? "Día" : "Hora"}</th>
+              <th scope="col" className="px-3 py-2 text-right font-medium">{barras ? "Total" : "Promedio"}</th>
+              {!barras && <th scope="col" className="px-3 py-2 text-right font-medium">Mín – Máx</th>}
             </tr>
           </thead>
           <tbody className="tnum">
@@ -192,7 +193,7 @@ export function TrendChart({ datos, alto = 220, tabla = false }: { datos: Tenden
           <g key={t}>
             <line x1={M.l} x2={M.l + g.w} y1={g.y(t)} y2={g.y(t)} stroke="var(--border)" strokeWidth={1} />
             <text x={M.l - 8} y={g.y(t)} dy="0.32em" textAnchor="end" className="tnum fill-[var(--text-muted)] text-[12px]">
-              {datos.metrica === "sueno" ? `${Math.round(t / 60)} h` : num(t)}
+              {datos.metrica === "sueno" ? `${num(t / 60, 1)} h` : num(t)}
             </text>
           </g>
         ))}

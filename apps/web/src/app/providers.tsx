@@ -1,5 +1,5 @@
 "use client";
-import { keepPreviousData, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Avisos } from "@/components/vesta/avisos";
@@ -12,7 +12,7 @@ export function Providers({ children }: { children: ReactNode }) {
     () =>
       new QueryClient({
         defaultOptions: {
-          queries: { staleTime: 15_000, refetchOnWindowFocus: false, retry: 1, placeholderData: keepPreviousData },
+          queries: { staleTime: 15_000, refetchOnWindowFocus: false, retry: 1 },
         },
       }),
   );

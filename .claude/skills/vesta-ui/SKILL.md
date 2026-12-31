@@ -102,6 +102,8 @@ DeviceChip, SyncIndicator, TrendPanel, Timeline, EmptyState, ConsentToggleRow…
 ## 4. Accesibilidad (WCAG 2.1 AA, sin excepciones abiertas)
 
 - **Foco visible:** `focus-visible:shadow-focus focus-visible:outline-none`. Nunca `outline-none` solo.
+- **Tablas en teléfono:** bajo 768 px pasan a lista de tarjetas (`useTelefono()`, D-062). La cifra de un signo vital nunca
+  se trunca: cede el gráfico. Un componente que vive en columnas de distinto ancho mide el suyo (`@container`).
 - **Áreas táctiles:** 44 × 44 px en teléfono. Los tamaños compactos de escritorio suben con `max-sm:` (`h-9 max-sm:h-11`,
   `size-9 max-sm:size-11`). La acción principal de Familia usa `size="lg"` (52 px).
 - **Diálogos:** usa `DialogContent` (atrapa el foco, Escape cierra y devuelve el foco al origen aunque no haya Trigger,

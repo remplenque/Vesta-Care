@@ -6,7 +6,9 @@ import { useMemo, useState } from "react";
 import { api, descargar } from "@/lib/api";
 import { avisar } from "@/lib/avisos";
 import { cn } from "@/lib/cn";
-import { REGLA, fechaHora, num } from "@/lib/formato";
+import { conPrevio } from "@/lib/previo";
+import { REGLA, fechaHora, nombreZona, num } from "@/lib/formato";
+import { useTelefono } from "@/lib/medios";
 import { ahoraVirtual } from "@/lib/reloj";
 import type { Alerta } from "@/lib/tipos";
 import { useVivo } from "@/lib/vivo";
@@ -29,14 +31,36 @@ const HITO: Record<string, string> = {
   revocar: "Revocó un consentimiento",
   trasladar: "Traslado completado",
   trasladar_solicitud: "Solicitud de traslado",
+  trasladar_rechazo: "Traslado rechazado",
+  trasladar_retiro: "La familia retiró la solicitud de traslado",
   editar_plano: "Editó el plano",
   escalar_alerta: "Alerta escalada a la dirección",
   reabrir_alerta: "Alerta reabierta: volvió a ocurrir o empeoró",
 };
 
+/** Cómo terminó una alerta y quién la cerró. En las tarjetas del teléfono suma quién la reconoció. */
+function Resolucion({ a, conQuien }: { a: Alerta; conQuien?: boolean }) {
+  if (a.estado !== "resuelta")
+    return (
+      <span className="text-muted">
+        {a.estado === "reconocida" ? "En curso" : "Abierta"}
+        {conQuien && a.reconocida_por_nombre ? ` · la tomó ${a.reconocida_por_nombre}` : ""}
+      </span>
+    );
+  return (
+    <div>
+      <span className="font-medium">{RES[a.tipo_resolucion ?? ""] ?? a.tipo_resolucion}</span>
+      {a.nota_resolucion && <span className="block text-caption text-muted">“{a.nota_resolucion}”</span>}
+      <span className="block text-caption text-muted">{a.resuelta_por_nombre ?? "Sistema"}</span>
+    </div>
+  );
+}
+
 export function Bitacora() {
   const { org } = useParams<{ org: string }>();
   const pulso = useVivo((s) => s.pulso);
+  const zonas = useVivo((s) => s.plano?.zonas);
+  const telefono = useTelefono();
   const [rango, setRango] = useState<"24h" | "7d" | "30d">("7d");
   const [regla, setRegla] = useState("");
   const [estado, setEstado] = useState("");
@@ -50,7 +74,7 @@ export function Bitacora() {
     return q.toString();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rango, regla, estado, tramo]);
-  const { data, isFetching } = useQuery({ queryKey: ["bitacora", org, params], queryFn: () => api<Bitacora>(`orgs/${org}/bitacora?${params}`) });
+  const { data, isFetching } = useQuery({ ...conPrevio(["bitacora", org, params]), queryFn: () => api<Bitacora>(`orgs/${org}/bitacora?${params}`) });
   const r = data?.resumen;
   return (
     <>
@@ -68,7 +92,7 @@ export function Bitacora() {
       />
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <Segmented etiqueta="Período" valor={rango} onChange={setRango} opciones={[{ valor: "24h", texto: "24 h" }, { valor: "7d", texto: "7 días" }, { valor: "30d", texto: "30 días" }]} />
-        <div className="w-56">
+        <div className="max-sm:w-full sm:w-56">
           <Select aria-label="Tipo de alerta" value={regla} onChange={(e) => setRegla(e.target.value)}>
             <option value="">Todos los tipos</option>
             {Object.entries(REGLA).map(([k, v]) => (
@@ -78,7 +102,7 @@ export function Bitacora() {
             ))}
           </Select>
         </div>
-        <div className="w-52">
+        <div className="max-sm:w-full sm:w-52">
           <Select aria-label="Estado" value={estado} onChange={(e) => setEstado(e.target.value)}>
             <option value="">Todos los estados</option>
             <option value="abierta">Abiertas</option>
@@ -104,16 +128,39 @@ export function Bitacora() {
           </dl>
         )}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+          {telefono ? (
+            <ul className="flex flex-col gap-2" aria-label="Alertas del período">
+              {data?.alertas.map((a) => (
+                <li key={a.id} className="vidrio flex flex-col gap-1.5 rounded-lg border border-border bg-bg p-4 text-small shadow-1">
+                  <div className="flex items-center justify-between gap-3">
+                    <SeveridadBadge severidad={a.severidad} />
+                    <span className="tnum text-caption text-muted">{fechaHora(a.abierta_en)}</span>
+                  </div>
+                  <p className="text-body font-semibold">{REGLA[a.regla]?.corto ?? a.titulo}</p>
+                  <p className="text-muted">
+                    {a.persona_nombre}
+                    {a.zona ?? a.habitacion ? ` · ${nombreZona(zonas, a.zona ?? a.habitacion)}` : ""}
+                  </p>
+                  <Resolucion a={a} conQuien />
+                </li>
+              ))}
+              {data && data.alertas.length === 0 && (
+                <li>
+                  <EmptyState titulo="Sin alertas en este período" ilustracion={false} />
+                </li>
+              )}
+            </ul>
+          ) : (
           <div className="vidrio overflow-x-auto rounded-xl border border-border bg-bg shadow-1">
             <table className="w-full min-w-[720px] text-small">
               <caption className="sr-only">Alertas del período</caption>
               <thead className="border-b border-border bg-surface text-left text-caption text-muted">
                 <tr>
-                  <th className="px-4 py-3 font-medium">Abierta</th>
-                  <th className="px-4 py-3 font-medium">Alerta</th>
-                  <th className="px-4 py-3 font-medium">Residente</th>
-                  <th className="px-4 py-3 font-medium">Reconoció</th>
-                  <th className="px-4 py-3 font-medium">Resolución</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Abierta</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Alerta</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Residente</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Reconoció</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Resolución</th>
                 </tr>
               </thead>
               <tbody>
@@ -126,22 +173,14 @@ export function Bitacora() {
                     </td>
                     <td className="px-4 py-3">
                       {a.persona_nombre}
-                      <span className="block text-caption text-muted">{a.zona ?? a.habitacion}</span>
+                      <span className="block text-caption text-muted">{nombreZona(zonas, a.zona ?? a.habitacion)}</span>
                     </td>
                     <td className="px-4 py-3 text-muted">
                       {a.reconocida_por_nombre ?? "—"}
                       {a.reconocida_en && <span className="tnum block text-caption">{fechaHora(a.reconocida_en)}</span>}
                     </td>
                     <td className="px-4 py-3">
-                      {a.estado === "resuelta" ? (
-                        <>
-                          <span className="font-medium">{RES[a.tipo_resolucion ?? ""] ?? a.tipo_resolucion}</span>
-                          {a.nota_resolucion && <span className="block text-caption text-muted">“{a.nota_resolucion}”</span>}
-                          <span className="block text-caption text-muted">{a.resuelta_por_nombre ?? "Sistema"}</span>
-                        </>
-                      ) : (
-                        <span className="text-muted">{a.estado === "reconocida" ? "En curso" : "Abierta"}</span>
-                      )}
+                      <Resolucion a={a} />
                     </td>
                   </tr>
                 ))}
@@ -149,6 +188,7 @@ export function Bitacora() {
             </table>
             {data && data.alertas.length === 0 && <EmptyState titulo="Sin alertas en este período" ilustracion={false} />}
           </div>
+          )}
           <section className="vidrio rounded-xl border border-border bg-bg p-4 shadow-1" aria-labelledby="hitos">
             <h2 id="hitos" className="mb-3 text-h3 font-semibold">
               Hitos

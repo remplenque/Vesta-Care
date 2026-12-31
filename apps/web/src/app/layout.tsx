@@ -11,7 +11,7 @@ const atkinsonMono = Atkinson_Hyperlegible_Mono({ variable: "--font-atkinson-mon
 export const metadata: Metadata = {
   title: "Vesta Care",
   description: "Monitoreo tranquilo para personas mayores, con el reloj que ya tienen. Para residencias (ELEAM) y familias.",
-  metadataBase: new URL("http://localhost:3000"),
+  // Sin `metadataBase`: en Vercel, Next usa el dominio del despliegue, y así la imagen al compartir no apunta a localhost.
   icons: {
     icon: [
       { url: "/favicon.svg", type: "image/svg+xml" },

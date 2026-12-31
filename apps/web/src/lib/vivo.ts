@@ -22,6 +22,8 @@ interface EstadoVivo {
   notificaciones: Notificacion[];
   /** Se incrementa con cada mensaje: las vistas REST lo usan para refrescar. */
   pulso: number;
+  /** Se incrementa solo con cambios de fondo (traslados, permisos, reinicio), no con cada lectura del reloj. */
+  cambios: number;
   usuarioId: string | null;
   aplicar: (m: MensajeWs) => void;
   setConexion: (c: Conexion, error?: string | null) => void;
@@ -37,6 +39,7 @@ function ordenar(personas: Record<string, Persona>) {
     .sort(
       (a, b) =>
         (a.habitacion ?? "~").localeCompare(b.habitacion ?? "~", "es", { numeric: true }) ||
+        (a.cama ?? "").localeCompare(b.cama ?? "") ||
         a.apellidos.localeCompare(b.apellidos, "es"),
     )
     .map((p) => p.id);
@@ -69,6 +72,7 @@ export const useVivo = create<EstadoVivo>((set, get) => ({
   eventos: {},
   notificaciones: [],
   pulso: 0,
+  cambios: 0,
   usuarioId: null,
   setConexion: (conexion, error = null) => set({ conexion, error }),
   vaciar: () => set({ slug: null, usuarioId: null, ...VACIO }),
@@ -98,9 +102,10 @@ export const useVivo = create<EstadoVivo>((set, get) => ({
       }
       case "persona_estado": {
         if (!m.persona) return;
-        const nuevo = !s.personas[m.persona_id];
+        const antes = s.personas[m.persona_id];
+        const cambioDeLugar = !antes || antes.habitacion !== m.persona.habitacion || antes.cama !== m.persona.cama;
         const personas = { ...s.personas, [m.persona_id]: m.persona };
-        set({ personas, orden: nuevo ? ordenar(personas) : s.orden, pulso: s.pulso + 1 });
+        set({ personas, orden: cambioDeLugar ? ordenar(personas) : s.orden, pulso: s.pulso + 1 });
         return;
       }
       case "alerta": {
@@ -126,7 +131,7 @@ export const useVivo = create<EstadoVivo>((set, get) => ({
         return;
       default:
         // recargar / reset / traslado / escenario → el socket pide un snapshot nuevo.
-        set({ pulso: s.pulso + 1 });
+        set({ pulso: s.pulso + 1, cambios: s.cambios + 1 });
     }
   },
 }));

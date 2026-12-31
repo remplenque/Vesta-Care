@@ -56,7 +56,7 @@ export function MetricTile({
         <div className="flex flex-1 items-center gap-2 text-small text-muted">
           <span>No disponible con este reloj</span>
           <Tip texto={noDisponible}>
-            <button type="button" className="grid size-8 place-items-center rounded-full hover:bg-surface-2" aria-label={`Por qué: ${noDisponible}`}>
+            <button type="button" className="-my-1 grid size-8 shrink-0 place-items-center rounded-full max-sm:-my-2.5 max-sm:size-11 hover:bg-surface-2" aria-label={`Por qué: ${noDisponible}`}>
               <Info aria-hidden className="size-4 stroke-[1.75]" />
             </button>
           </Tip>
@@ -64,14 +64,15 @@ export function MetricTile({
       ) : (
         <>
           <div className="flex items-end justify-between gap-3">
-            <p className="min-w-0 truncate">
+            {/* La cifra nunca se corta: en tarjetas angostas cede el gráfico. */}
+            <p className="shrink-0 whitespace-nowrap">
               <span className={cn("font-semibold text-text", grande ? "text-[40px] leading-[44px]" : "text-metric")}>{valor}</span>
               {unidad && valor !== "—" && <span className="ml-1 text-small text-muted">{unidad}</span>}
             </p>
-            {serie && serie.length > 1 && <Sparkline valores={serie} ancho={grande ? 110 : 88} />}
+            {serie && serie.length > 1 && <Sparkline valores={serie} ancho={grande ? 110 : 88} className="h-8 min-w-0 shrink" />}
           </div>
-          <div className="flex items-center justify-between gap-2 text-caption text-muted">
-            <span>{ts ? hace(ts, ahora) : " "}</span>
+          <div className="flex flex-wrap items-center justify-between gap-x-2 text-caption text-muted">
+            <span className="whitespace-nowrap">{ts ? hace(ts, ahora) : " "}</span>
             {aviso}
           </div>
         </>

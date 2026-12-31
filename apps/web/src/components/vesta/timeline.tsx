@@ -2,7 +2,7 @@
 import { Activity, BatteryLow, Bell, Droplet, Footprints, HeartPulse, LogIn, LogOut, MapPin, Moon, Radio, TriangleAlert, Watch } from "lucide-react";
 import { useMemo } from "react";
 import { useEventos } from "@/lib/consultas";
-import { FUENTE, duracionSueno, hace, hora, enZona, num } from "@/lib/formato";
+import { FUENTE, dia, duracionSueno, fechaHora, hace, hora, enZona, num } from "@/lib/formato";
 import { useAhora } from "@/lib/reloj";
 import type { EventoApi, Zona } from "@/lib/tipos";
 import { useVivo } from "@/lib/vivo";
@@ -60,7 +60,7 @@ export function Timeline({ personaId, zonas, limite = 30 }: { personaId: string;
         vistos.add(k);
         return true;
       })
-      .sort((a, b) => b.ts.localeCompare(a.ts));
+      .sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts));
     // Solo lo que cuenta una historia: sin latidos, GPS sin zona, pasos sueltos ni batería normal.
     // Lecturas seguidas del mismo tipo se agrupan en una fila ("6 lecturas").
     const utiles = todos.filter(
@@ -79,6 +79,7 @@ export function Timeline({ personaId, zonas, limite = 30 }: { personaId: string;
     return grupos.slice(0, limite);
   }, [vivos, data, limite]);
 
+  const hoy = ahora ? dia(new Date(ahora).toISOString()) : "";
   if (!lista.length) return <p className="py-6 text-center text-small text-muted">Sin eventos recientes.</p>;
   return (
     <ol className="relative flex flex-col">
@@ -94,7 +95,7 @@ export function Timeline({ personaId, zonas, limite = 30 }: { personaId: string;
             <div className="min-w-0 flex-1 pt-1">
               <p className={`text-small ${d.fuerte ? "font-semibold text-text" : "text-text"}`}>{d.texto}</p>
               <p className="tnum text-caption text-muted">
-                {hora(e.ts)} · {hace(e.ts, ahora)}
+                {dia(e.ts) === hoy ? hora(e.ts) : fechaHora(e.ts)} · {hace(e.ts, ahora)}
                 {e.n > 1 ? ` · ${e.n} lecturas` : ""} · {FUENTE[e.fuente]?.nombre ?? e.fuente}
               </p>
             </div>

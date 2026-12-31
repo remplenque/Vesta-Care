@@ -25,17 +25,20 @@ export function EmptyState({
   accion,
   className,
   ilustracion = true,
+  como: Titulo = "p",
 }: {
   titulo: ReactNode;
   children?: ReactNode;
   accion?: ReactNode;
   className?: string;
   ilustracion?: boolean;
+  /** Etiqueta del título: "h1" cuando el estado vacío es la página entera. */
+  como?: "p" | "h1" | "h2";
 }) {
   return (
     <div className={cn("flex flex-col items-center justify-center gap-3 px-6 py-10 text-center", className)}>
       {ilustracion && <IlustracionCalma />}
-      <p className="font-display text-h3 font-bold text-text">{titulo}</p>
+      <Titulo className="font-display text-h3 font-bold text-text">{titulo}</Titulo>
       {children && <div className="max-w-sm text-small text-muted">{children}</div>}
       {accion}
     </div>

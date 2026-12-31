@@ -334,6 +334,7 @@ Todos en `apps/web/src/components`. Variantes y estados visibles en `/_sistema`.
 | Estado = ícono + texto (+ color) | Un punto de color como única señal |
 | Dejar que la crítica sea lo único que se mueve en reposo; entradas cortas con resorte | Loops decorativos, aurora animada |
 | `focus-visible:shadow-focus` en todo lo interactivo | `outline-none` sin reemplazo |
+| Tablas anchas como lista de tarjetas en teléfono (D-062) | Desplazar una tabla de lado para leerla |
 | 44 px táctiles en teléfono; 52 px la acción principal de Familia | Botones de 32 px en móvil |
 | Mostrar los huecos de datos como huecos | Interpolar o inventar valores |
 | `num()`, `hora()`, `hace()` de `lib/formato.ts` | `toFixed`, fechas armadas a mano |

@@ -1,10 +1,12 @@
 "use client";
+import { ArrowLeft } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { ALCANCE, fecha } from "@/lib/formato";
+import { conPrevio } from "@/lib/previo";
+import { ALCANCE, fecha, num } from "@/lib/formato";
 import type { Alcance } from "@/lib/tipos";
 import { useVivo } from "@/lib/vivo";
 import { Encabezado } from "@/components/vesta/encabezado";
@@ -34,7 +36,7 @@ function Contenido() {
   const pulso = useVivo((s) => s.pulso);
   const personas = useVivo((s) => s.personas);
   const rol = useVivo((s) => s.rol);
-  const { data = [] } = useQuery({ queryKey: ["consents", org, Math.floor(pulso / 10)], queryFn: () => api<FilaConsent[]>(`orgs/${org}/consentimientos`) });
+  const { data = [] } = useQuery({ ...conPrevio(["consents", org, Math.floor(pulso / 10)]), queryFn: () => api<FilaConsent[]>(`orgs/${org}/consentimientos`) });
   const elegida = sel ? data.find((f) => f.persona_id === sel) : null;
   return (
     <>
@@ -43,7 +45,8 @@ function Contenido() {
         descripcion="Qué autorizó cada residente (o su representante). Lo no autorizado no se guarda: el dato se descarta al llegar y queda constancia en la auditoría."
       />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
-        <ul className="flex flex-col gap-1.5" aria-label="Residentes">
+        {/* Con alguien elegido, en pantallas angostas manda su permiso: la lista queda a un toque. */}
+        <ul className={cn("flex flex-col gap-1.5", elegida && "max-xl:hidden")} aria-label="Residentes">
           {data.map((f) => (
             <li key={f.persona_id}>
               <button
@@ -54,7 +57,7 @@ function Contenido() {
                   sel === f.persona_id ? "border-accent-300 bg-accent-50" : "border-border bg-bg hover:border-border-strong",
                 )}
               >
-                <PersonaAvatar iniciales={f.iniciales} estado={personas[f.persona_id]?.estado ?? "ok"} tamano="sm" />
+                <PersonaAvatar iniciales={f.iniciales} estado={personas[f.persona_id]?.estado ?? "sin_monitoreo"} tamano="sm" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-small font-medium">{f.nombre}</span>
                   <span className="block truncate text-caption text-muted">
@@ -67,16 +70,25 @@ function Contenido() {
                 </span>
                 {f.eventos_rechazados > 0 && (
                   <span className="tnum rounded-full bg-nodata-bg px-2 text-caption text-nodata" title="Datos descartados por falta de permiso">
-                    {f.eventos_rechazados}
+                    {num(f.eventos_rechazados)}
+                    <span className="sr-only"> datos descartados por falta de permiso</span>
                   </span>
                 )}
               </button>
             </li>
           ))}
         </ul>
-        <div className="min-w-0">
+        <div className={cn("min-w-0", !elegida && "max-md:hidden")}>
+          {elegida && (
+            <button
+              onClick={() => router.replace("?ver=consentimientos", { scroll: false })}
+              className="mb-3 inline-flex h-11 items-center gap-1.5 rounded-md text-small text-muted hover:text-text focus-visible:shadow-focus focus-visible:outline-none xl:hidden"
+            >
+              <ArrowLeft aria-hidden className="size-4" /> Todos los residentes
+            </button>
+          )}
           {elegida ? (
-            <ConsentimientoEditor personaId={elegida.persona_id} nombre={elegida.nombre} slug={org} verAuditoria={rol === "director"} />
+            <ConsentimientoEditor key={elegida.persona_id} personaId={elegida.persona_id} nombre={elegida.nombre} slug={org} verAuditoria={rol === "director"} />
           ) : (
             <div className="vidrio rounded-xl border border-border bg-bg p-6 shadow-1">
               <h2 className="text-h3 font-semibold">Resumen</h2>
@@ -85,13 +97,13 @@ function Contenido() {
                 <table className="w-full min-w-[560px] text-small">
                   <thead className="text-left text-caption text-muted">
                     <tr>
-                      <th className="py-2 pr-3 font-medium">Residente</th>
+                      <th scope="col" className="py-2 pr-3 font-medium">Residente</th>
                       {(Object.keys(ALCANCE) as Alcance[]).map((a) => (
-                        <th key={a} className="px-2 py-2 text-center font-medium">
+                        <th key={a} scope="col" className="px-2 py-2 text-center font-medium">
                           {ALCANCE[a].titulo}
                         </th>
                       ))}
-                      <th className="py-2 pl-3 font-medium">Desde</th>
+                      <th scope="col" className="py-2 pl-3 font-medium">Desde</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -103,7 +115,7 @@ function Contenido() {
                             {f.alcances.includes(a) ? <span className="text-ok">Sí</span> : <span className="text-muted">No</span>}
                           </td>
                         ))}
-                        <td className="tnum py-2 pl-3 text-muted">{f.vigente_desde ? fecha(f.vigente_desde) : "—"}</td>
+                        <td className="tnum whitespace-nowrap py-2 pl-3 text-muted">{f.vigente_desde ? fecha(f.vigente_desde) : "—"}</td>
                       </tr>
                     ))}
                   </tbody>

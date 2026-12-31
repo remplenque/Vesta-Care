@@ -3,7 +3,7 @@ import { ArrowRight, Droplet, HeartPulse, MapPin, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
-import { hace, nombreZona, num, REGLA } from "@/lib/formato";
+import { hace, nombreZona, num, REGLA, textoSenal } from "@/lib/formato";
 import { useAhora } from "@/lib/reloj";
 import type { Persona, Zona } from "@/lib/tipos";
 import { alertaPrincipal, useVivo } from "@/lib/vivo";
@@ -40,7 +40,7 @@ export function PanelPersona({
     ref.current?.focus();
   }, [p.id]);
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onCerrar();
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && onCerrar() /* un diálogo o menú abierto encima ya usó la tecla */;
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, [onCerrar]);
@@ -59,7 +59,7 @@ export function PanelPersona({
             {p.nombres} {p.apellidos.split(" ")[0]}
           </h2>
           <p className="text-small text-muted">
-            {p.edad} años · {p.habitacion ? `Hab. ${p.habitacion.replace(/^H/, "")}${p.cama ? ` cama ${p.cama}` : ""}` : "Sin habitación"}
+            {p.edad} años · {p.habitacion ? `${nombreZona(zonas, p.habitacion)}${p.cama ? `, cama ${p.cama}` : ""}` : "Sin habitación"}
           </p>
           <StatusBadge estado={p.estado} tamano="sm" className="mt-1.5" />
         </div>
@@ -124,7 +124,7 @@ export function PanelPersona({
           </div>
         </dl>
         <DeviceChip persona={p} />
-        <p className="text-caption text-muted">Última señal {hace(p.ultima_senal, ahora)}</p>
+        {p.dispositivo && <p className="text-caption text-muted">{p.ultima_senal ? `Última señal ${textoSenal(p, ahora)}` : "Esperando la primera señal del reloj"}</p>}
         <Button asChild variant="secondary" className="mt-1">
           <Link href={`/eleam/${slug}/residentes/${p.id}`}>
             Ver ficha completa <ArrowRight aria-hidden />

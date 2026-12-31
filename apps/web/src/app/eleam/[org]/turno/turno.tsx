@@ -141,7 +141,8 @@ export function Turno({ slug, panelInicial = "alertas" }: { slug: string; panelI
             </EmptyState>
           )}
           <p className="vidrio-flotante pointer-events-none absolute bottom-3 left-3 rounded-full border border-border px-3 py-1 text-caption text-muted">
-            {modo === "3d" ? "Arrastra para girar · rueda para acercar" : "Arrastra para mover · rueda para acercar"}
+            Arrastra para {modo === "3d" ? "girar" : "mover"} · <span className="pointer-coarse:hidden">rueda</span>
+            <span className="hidden pointer-coarse:inline">pellizca</span> para acercar
           </p>
           {enBorrador && (
             <p className="pointer-events-none absolute left-3 top-3 animate-aparece rounded-full border border-warn/40 bg-warn-bg px-3 py-1 text-caption font-semibold text-warn">
@@ -205,7 +206,7 @@ export function Turno({ slug, panelInicial = "alertas" }: { slug: string; panelI
               vacia={
                 <EmptyState titulo="Todo en calma por ahora" className="my-auto">
                   <span className="tnum">
-                    {conSenal} residentes con señal{sinMon ? ` · ${sinMon} sin monitoreo` : ""}
+                    {conSenal} {conSenal === 1 ? "residente" : "residentes"} con señal{sinDatos ? ` · ${sinDatos} sin datos` : ""}{sinMon ? ` · ${sinMon} sin monitoreo` : ""}
                   </span>
                 </EmptyState>
               }

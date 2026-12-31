@@ -130,4 +130,51 @@ test.describe("regresiones", () => {
     await page.getByRole("link", { name: "Revisar el permiso" }).click();
     await expect(page.getByRole("button", { name: "Siguiente" })).toBeVisible();
   });
+
+  test("la familia puede retirar una solicitud de traslado que envió", async ({ page }) => {
+    await entrar(page, "carolina@familia.demo", "/familia/fam-gonzalez/trasladar");
+    await page.getByRole("radio", { name: /Los Aromos/ }).click();
+    await page.getByRole("button", { name: "Siguiente" }).click();
+    await page.getByRole("button", { name: "Siguiente" }).click();
+    await page.getByRole("button", { name: /Enviar|Solicitar|Confirmar/ }).click();
+    await page.goto("/familia/fam-gonzalez/trasladar");
+    await expect(page.getByText("Esperando respuesta")).toBeVisible();
+    await page.getByRole("button", { name: "Retirar la solicitud" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Retirar solicitud" }).click();
+    await expect(page.getByText("Esperando respuesta")).toHaveCount(0);
+    await expect(page.getByRole("radio", { name: /Los Aromos/ })).toBeVisible();
+  });
+
+  test("quitar un acceso y cancelar una invitación liberan el lugar del plan", async ({ page }) => {
+    await entrar(page, "carolina@familia.demo", "/familia/fam-gonzalez/circulo");
+    await expect(page.getByText(/Usas 2 de 2 lugares/)).toBeVisible();
+    await page.getByRole("button", { name: /Quitar acceso a Matías/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Quitar acceso" }).click();
+    await expect(page.getByText(/Usas 1 de 2 lugares/)).toBeVisible();
+    await page.getByRole("button", { name: "Invitar", exact: true }).click();
+    const dialogo = page.getByRole("dialog");
+    await dialogo.getByLabel(/Correo/).fill("vecina@ejemplo.cl");
+    await dialogo.getByRole("button", { name: /Invitar|Enviar/ }).click();
+    await expect(page.getByText(/Usas 2 de 2 lugares.*contando la invitación pendiente/)).toBeVisible();
+    await page.getByRole("button", { name: /Cancelar la invitación de/ }).click();
+    await expect(page.getByText(/Usas 1 de 2 lugares/)).toBeVisible();
+  });
+
+  test("en el teléfono, las cifras de la ficha se leen enteras", async ({ page, request }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const jorge = (await new Demo(request).get<{ id: string; ref: string }[]>(`orgs/${AROMOS}/personas`)).find((p) => p.ref === "r01")!;
+    await entrar(page, "paula@losaromos.demo", `/eleam/${AROMOS}/residentes/${jorge.id}`);
+    const cifra = page.locator(".text-metric").first();
+    await expect(cifra).toHaveText(/^\d+/);
+    const cortadas = await page.locator(".text-metric").evaluateAll((els) => els.filter((e) => e.parentElement!.scrollWidth > e.parentElement!.clientWidth + 1).length);
+    expect(cortadas).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  });
+
+  test("una dirección que no existe explica qué pasó y ofrece volver", async ({ page }) => {
+    await page.goto("/no-existe");
+    await expect(page.getByRole("heading", { level: 1, name: "No encontramos esta página" })).toBeVisible();
+    await page.getByRole("link", { name: "Volver al inicio" }).click();
+    await page.waitForURL((u) => u.pathname === "/");
+  });
 });

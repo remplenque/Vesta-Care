@@ -1,5 +1,5 @@
 // Formato es-CL. La hora que se muestra es siempre la del reloj virtual de la API (no la del navegador).
-import type { Alcance, Estado, Fuente, Severidad, Zona } from "./tipos";
+import type { Alcance, Estado, Fuente, Persona, Severidad, Zona } from "./tipos";
 
 const TZ = "America/Santiago";
 
@@ -38,13 +38,20 @@ export function hace(iso: string | null | undefined, ahora: number): string {
   return d === 1 ? "ayer" : `hace ${d} días`;
 }
 
+/** Cuándo habló por última vez su reloj, también cuando no tiene o recién se lo pusieron. */
+export function textoSenal(p: Pick<Persona, "dispositivo" | "ultima_senal">, ahora: number): string {
+  if (!p.dispositivo) return "Sin reloj";
+  return p.ultima_senal ? hace(p.ultima_senal, ahora) : "Esperando la primera señal";
+}
+
 export const minutosDesde = (iso: string | null | undefined, ahora: number) =>
   iso ? Math.max(0, Math.round((ahora - new Date(iso).getTime()) / 60000)) : null;
 
 export function duracionSueno(min?: number | null) {
   if (min == null) return "—";
-  const h = Math.floor(min / 60);
-  const m = Math.round(min % 60);
+  const total = Math.round(min); // antes de separar: 479,6 min son 8 h, no "7 h 60 min"
+  const h = Math.floor(total / 60);
+  const m = total % 60;
   return m ? `${h} h ${m} min` : `${h} h`;
 }
 
@@ -142,6 +149,13 @@ export const saludo = (horaLocal: number) =>
 
 export function horaLocalNum(isoUtc: string) {
   return Number(new Intl.DateTimeFormat("es-CL", { hour: "numeric", hour12: false, timeZone: TZ }).format(new Date(isoUtc)));
+}
+
+const FLAG: Record<string, string> = { riesgo_caida: "riesgo de caída", riesgo_fuga: "riesgo de fuga" };
+/** Marca de cuidado en palabras: "riesgo de caída". `mayuscula` para cuando va sola (una etiqueta). */
+export function marcaCuidado(f: string, mayuscula = false) {
+  const t = FLAG[f] ?? f.replaceAll("_", " ");
+  return mayuscula ? t[0].toUpperCase() + t.slice(1) : t;
 }
 
 export const primerNombre = (n: string) => n.split(" ")[0];

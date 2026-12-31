@@ -1,6 +1,6 @@
 "use client";
 // Guardia de sesión + socket de la organización. Todas las rutas /eleam y /familia pasan por aquí.
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { useSesion } from "@/lib/sesion";
 import { useSocketOrg } from "@/lib/socket";
@@ -10,10 +10,29 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/vesta/empty-state";
 import { Isotipo } from "@/components/marca/marca";
 
+/** Nombre de cada sección en la pestaña del navegador: con varias abiertas hay que poder distinguirlas. */
+const SECCION: Record<string, string> = {
+  turno: "Turno",
+  residentes: "Residentes",
+  dispositivos: "Dispositivos",
+  registro: "Registros",
+  perfil: "Mi perfil",
+  hoy: "Hoy",
+  persona: "Cómo está",
+  alertas: "Alertas",
+  circulo: "Círculo de cuidado",
+  consentimiento: "Consentimiento",
+  planes: "Planes",
+  trasladar: "Trasladar",
+  ajustes: "Ajustes",
+};
+
 export function useTituloDocumento() {
+  const seccion = SECCION[usePathname()?.split("/")[3] ?? ""];
   const urgentes = useVivo((s) => Object.values(s.alertas).filter((a) => a.severidad === "critica" && a.estado === "abierta").length);
   useEffect(() => {
-    document.title = urgentes ? `(${urgentes}) Vesta Care` : "Vesta Care";
+    const base = seccion ? `${seccion} · Vesta Care` : "Vesta Care";
+    document.title = urgentes ? `(${urgentes}) ${base}` : base;
     // Luz ambiente (D-038): con una urgente abierta, la aurora de fondo se entibia. Es un refuerzo, nunca la única señal.
     const html = document.documentElement;
     if (urgentes) html.dataset.ambiente = "alerta";
@@ -21,20 +40,20 @@ export function useTituloDocumento() {
     return () => {
       delete html.dataset.ambiente;
     };
-  }, [urgentes]);
+  }, [urgentes, seccion]);
   return urgentes;
 }
 
 export function Guardia({ slug, children }: { slug: string; children: ReactNode }) {
   const router = useRouter();
-  const { yo, cargando, cargar } = useSesion();
+  const { yo, cargando, cargar, error: sinConexion } = useSesion();
   const conexion = useVivo((s) => s.conexion);
   const error = useVivo((s) => s.error);
   const org = useVivo((s) => s.org);
   useSincronizarReloj();
   useEffect(() => {
     cargar().then((y) => {
-      if (!y) router.replace("/");
+      if (!y && !useSesion.getState().error) router.replace("/");
     });
   }, [cargar, router]);
   useSocketOrg(yo ? slug : null, yo?.id ?? null);
@@ -43,13 +62,28 @@ export function Guardia({ slug, children }: { slug: string; children: ReactNode 
     return (
       <main className="grid min-h-dvh place-items-center p-6">
         <EmptyState
+          como="h1"
           titulo={error ?? "No tienes acceso"}
           accion={
-            <Button variant="secondary" onClick={() => router.push("/")}>
+            <Button
+              variant="secondary"
+              onClick={async () => {
+                await useSesion.getState().recargar(); // la entrada tiene que ofrecer lo que de verdad puede ver
+                router.push("/");
+              }}
+            >
               Volver al inicio
             </Button>
           }
         />
+      </main>
+    );
+  if (sinConexion && !cargando && !yo)
+    return (
+      <main id="contenido" className="grid min-h-dvh place-items-center p-6">
+        <EmptyState como="h1" titulo="No pudimos cargar Vesta" accion={<Button onClick={() => cargar()}>Reintentar</Button>}>
+          {sinConexion}
+        </EmptyState>
       </main>
     );
   if (cargando || !yo || !org)

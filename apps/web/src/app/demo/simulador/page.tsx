@@ -115,16 +115,19 @@ export default function Simulador() {
   return (
     <div className="min-h-dvh bg-surface">
       <header className="sticky top-0 z-30 border-b border-border bg-bg/90 backdrop-blur-sm">
-        <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-4 px-4 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-4 px-4 max-sm:gap-2 sm:px-6">
           <Link href="/" aria-label="Vesta Care, inicio" className="inline-flex min-h-11 items-center">
-            <Logotipo />
+            <Logotipo className="max-sm:[&>span]:hidden" />
           </Link>
           <span className="flex items-center gap-2 rounded-md bg-surface-2 px-2.5 py-1 font-mono text-caption text-muted">
             <Terminal aria-hidden className="size-3.5" /> simulador
           </span>
           <span className={cn("ml-auto flex items-center gap-2 text-small", conectado ? "text-ok" : "text-muted")} role="status">
             <span aria-hidden className={cn("size-2 rounded-full", conectado ? "animate-respira bg-ok-dot" : "bg-border-strong")} />
-            {conectado ? "Conectado a la API" : "Conectando…"}
+            <span className="whitespace-nowrap">
+              {conectado ? "Conectado" : "Conectando…"}
+              {conectado && <span className="max-sm:sr-only"> a la API</span>}
+            </span>
           </span>
           <TemaBoton />
         </div>
@@ -225,7 +228,7 @@ export default function Simulador() {
                         <Play aria-hidden /> {corriendo ? "En curso" : "Iniciar"}
                       </Button>
                       {vistas.map((v) => (
-                        <a key={v.ir + v.como} href={enlace(v)} target="_blank" rel="noopener" className="inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-small font-medium text-accent-700 hover:bg-accent-50">
+                        <a key={v.ir + v.como} href={enlace(v)} target="_blank" rel="noopener" className="inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-small font-medium text-accent-700 hover:bg-accent-50 max-sm:h-11">
                           {v.nombre} <ExternalLink aria-hidden className="size-3.5" />
                         </a>
                       ))}
@@ -274,12 +277,12 @@ export default function Simulador() {
                   key={f}
                   onClick={() => setFiltro(f as typeof filtro)}
                   aria-pressed={filtro === f}
-                  className={cn("rounded px-2 py-0.5 font-mono text-caption", filtro === f ? "bg-white/20 text-white" : "text-white/60 hover:text-white")}
+                  className={cn("rounded px-2 py-0.5 font-mono text-caption focus-visible:shadow-focus focus-visible:outline-none max-sm:min-h-11 max-sm:min-w-11", filtro === f ? "bg-white/20 text-white" : "text-white/60 hover:text-white")}
                 >
                   {f}
                 </button>
               ))}
-              <button onClick={() => setCongelado((c) => !c)} aria-pressed={congelado} className="rounded px-2 py-0.5 font-mono text-caption text-white/60 hover:text-white">
+              <button onClick={() => setCongelado((c) => !c)} aria-pressed={congelado} className="rounded px-2 py-0.5 font-mono text-caption text-white/60 hover:text-white focus-visible:shadow-focus focus-visible:outline-none max-sm:min-h-11">
                 {congelado ? "▶ seguir" : "❚❚ congelar"}
               </button>
             </div>

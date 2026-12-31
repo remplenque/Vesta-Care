@@ -7,7 +7,7 @@ export function Switch({ className, ...p }: ComponentProps<typeof S.Root>) {
   return (
     <S.Root
       className={cn(
-        "relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border border-transparent bg-border-strong transition-colors duration-[var(--dur)] ease-vesta focus-visible:shadow-focus focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-accent-500",
+        "relative inline-flex h-7 after:absolute after:-inset-2 w-12 shrink-0 cursor-pointer items-center rounded-full border border-transparent bg-border-strong transition-colors duration-[var(--dur)] ease-vesta focus-visible:shadow-focus focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-accent-500",
         className,
       )}
       {...p}

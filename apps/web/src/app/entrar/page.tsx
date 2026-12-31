@@ -1,6 +1,7 @@
 "use client";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { rutaInterna } from "@/lib/ruta";
 import { useSesion } from "@/lib/sesion";
 import { useVivo } from "@/lib/vivo";
 
@@ -19,11 +20,11 @@ function Entrar() {
     }
     useVivo.setState({ slug: null, usuarioId: null });
     entrar(como)
-      .then((yo) => router.replace(ir && ir.startsWith("/") ? ir : yo?.destino ?? "/"))
+      .then((yo) => router.replace(rutaInterna(ir) ?? yo?.destino ?? "/"))
       .catch((e: Error) => setError(e.message));
   }, [sp, entrar, router]);
   return (
-    <main className="grid min-h-dvh place-items-center bg-surface p-6 text-center">
+    <main className="grid min-h-dvh place-items-center p-6 text-center">
       {error ? (
         <p role="alert" className="text-body text-crit">
           No pudimos entrar: {error}

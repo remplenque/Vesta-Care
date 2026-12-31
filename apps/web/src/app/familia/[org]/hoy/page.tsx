@@ -76,7 +76,7 @@ export default function Hoy() {
 
       {personas.map((p) =>
         p.bloqueo ? (
-          <PersonaBloqueada key={p.id} p={p} slug={org} onActivar={() => useSesion.getState().cargar()} />
+          <PersonaBloqueada key={p.id} p={p} slug={org} onActivar={() => useSesion.getState().recargar()} />
         ) : (
           <div key={p.id} className="flex flex-col gap-4">
             <HeroPersona p={p} slug={org} vinculado={vinculado} />
@@ -98,7 +98,7 @@ export default function Hoy() {
           <ul className="flex flex-col gap-2">
             {recientes.map((a) => (
               <li key={a.id} className="vidrio flex items-center gap-3 rounded-lg border border-border bg-bg px-4 py-3">
-                <SeveridadBadge severidad={a.severidad} />
+                {a.estado === "abierta" ? <SeveridadBadge severidad={a.severidad} /> : <span className="shrink-0 text-caption font-medium text-muted">{a.estado === "reconocida" ? "En curso" : "Resuelta"}</span>}
                 <span className="min-w-0 flex-1 text-small">
                   <span className="font-medium">{primerNombre(a.persona_nombre)}</span> · {REGLA[a.regla]?.familia ?? a.titulo}
                 </span>

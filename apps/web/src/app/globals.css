@@ -461,6 +461,12 @@
 }
 
 @layer components {
+  /* Texto suelto sobre el gemelo: un halo del color del fondo lo separa del piso y los muros en los dos temas. */
+  .halo {
+    text-shadow:
+      0 0 3px var(--fondo-0),
+      0 0 6px var(--fondo-0);
+  }
   /* Vidrio: tinte translúcido + filo de luz + un reflejo que sigue al puntero (lib/brillo.ts escribe --mx/--my). */
   .vidrio {
     position: relative;

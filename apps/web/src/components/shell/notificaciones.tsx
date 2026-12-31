@@ -3,6 +3,7 @@ import { Bell } from "lucide-react";
 import { Popover } from "radix-ui";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { conPrevio } from "@/lib/previo";
 import { cn } from "@/lib/cn";
 import { hace } from "@/lib/formato";
 import { useAhora } from "@/lib/reloj";
@@ -13,7 +14,7 @@ export function Notificaciones() {
   const pulso = useVivo((s) => s.notificaciones.length);
   const ahora = useAhora(30000);
   const { data = [], refetch } = useQuery({
-    queryKey: ["notificaciones", pulso],
+    ...conPrevio(["notificaciones", pulso], 1),
     queryFn: () => api<Notificacion[]>("notificaciones"),
     refetchInterval: 60_000,
   });

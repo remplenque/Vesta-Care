@@ -32,8 +32,9 @@ export default function Ajustes() {
   const router = useRouter();
   const yo = useSesion((s) => s.yo);
   const salir = useSesion((s) => s.salir);
-  const cargar = useSesion((s) => s.cargar);
+  const recargar = useSesion((s) => s.recargar);
   const rol = useVivo((s) => s.rol);
+  const orgId = useVivo((s) => s.org?.id);
   const vinculado = rol === "familiar_vinculado";
   const [ocupado, setOcupado] = useState<string | null>(null);
   const pref = usePreferenciaTema();
@@ -41,7 +42,7 @@ export default function Ajustes() {
     setOcupado(pid + campo);
     try {
       await api(`personas/${pid}/vinculo`, { method: "PATCH", json: { [campo]: valor } });
-      await cargar();
+      await recargar();
       avisar(campo === "recibe_criticas" ? (valor ? "Recibirás las alertas urgentes." : "Ya no recibirás alertas urgentes.") : valor ? "Conexión Familia activa." : "Conexión Familia pausada.");
     } catch (e) {
       avisar((e as Error).message, "error");
@@ -65,7 +66,7 @@ export default function Ajustes() {
             Conexión Familia
           </h2>
           <ul className="divide-y divide-border">
-            {yo?.vinculos.map((v) => (
+            {yo?.vinculos.filter((v) => v.org.id === orgId).map((v) => (
               <li key={v.persona_id} className="flex flex-col gap-3 px-4 py-4">
                 <p className="text-body font-medium">
                   {v.persona_nombre} · <span className="text-muted">{v.org.nombre}</span>
@@ -98,7 +99,7 @@ export default function Ajustes() {
           <Fila href={`/familia/${org}/consentimiento`} icono={ShieldCheck} titulo="Consentimiento" texto="Qué se comparte y con quién" />
           <Fila href={`/familia/${org}/planes`} icono={CreditCard} titulo="Plan" texto="Gratis o Familia Plus" />
           {rol === "cuidador_principal" && (
-            <Fila href={`/familia/${org}/trasladar`} icono={ArrowRightLeft} titulo="Trasladar a una residencia" texto="Su historial y su reloj van con ella" />
+            <Fila href={`/familia/${org}/trasladar`} icono={ArrowRightLeft} titulo="Trasladar a una residencia" texto="Con su historial y su reloj" />
           )}
         </ul>
       )}

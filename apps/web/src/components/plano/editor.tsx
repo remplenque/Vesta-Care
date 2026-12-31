@@ -8,6 +8,7 @@ import { cn } from "@/lib/cn";
 import type { Plano, Zona } from "@/lib/tipos";
 import { Button } from "@/components/ui/button";
 import { Campo, Input, Select } from "@/components/ui/campo";
+import { InputNumero } from "@/components/ui/numero";
 import { Segmented } from "@/components/ui/segmented";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Kbd } from "@/components/ui/card";
@@ -193,9 +194,9 @@ export function EditorPlano({
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (!activo) return;
+      if (!activo || e.defaultPrevented) return; // el control con foco ya usó la tecla (menús, segmentados)
       const t = e.target as HTMLElement;
-      if (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA") return;
+      if (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.closest('[role="dialog"], [role="menu"]')) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
         if (e.shiftKey) rehacer();
@@ -402,10 +403,10 @@ export function EditorPlano({
               </Campo>
               <div className="grid grid-cols-2 gap-2">
                 <Campo etiqueta="Ancho (m)">
-                  {(p) => <Input {...p} type="number" min={1} value={zSel.w} onChange={(e) => actualizar(zSel.id, { w: Math.max(1, +e.target.value || 1) })} />}
+                  {(p) => <InputNumero key={zSel.id} {...p} valor={zSel.w} onCambio={(w) => actualizar(zSel.id, { w })} />}
                 </Campo>
                 <Campo etiqueta="Largo (m)">
-                  {(p) => <Input {...p} type="number" min={1} value={zSel.h} onChange={(e) => actualizar(zSel.id, { h: Math.max(1, +e.target.value || 1) })} />}
+                  {(p) => <InputNumero key={zSel.id} {...p} valor={zSel.h} onCambio={(h) => actualizar(zSel.id, { h })} />}
                 </Campo>
               </div>
               {zSel.tipo === "habitacion" && (
@@ -453,9 +454,9 @@ export function EditorPlano({
         <DialogContent titulo="Usar plantilla" descripcion="Un pasillo central con habitaciones a un lado y las áreas comunes al otro. Después ajustas lo que quieras.">
           <div className="flex flex-col gap-4">
             <Campo etiqueta="Habitaciones a lo largo del pasillo">
-              {(p) => <Input {...p} type="number" min={2} max={16} value={nHab} onChange={(e) => setNHab(Math.max(2, Math.min(16, +e.target.value || 2)))} />}
+              {(p) => <InputNumero {...p} min={2} max={16} step={1} valor={nHab} onCambio={(n) => setNHab(Math.round(n))} />}
             </Campo>
-            <p className="text-small text-muted">Reemplaza el plano actual del borrador. No se guarda hasta que presiones “Guardar plano”.</p>
+            <p className="text-small text-muted">Reemplaza el plano actual del borrador. No se guarda hasta que presiones Guardar.</p>
             <div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={() => setPlant(false)}>
                 Cancelar

@@ -3,7 +3,7 @@ import { ArrowLeft, BatteryMedium, Droplet, Footprints, HeartPulse, ShieldCheck,
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useFicha, useTendencia } from "@/lib/consultas";
-import { ALCANCE, fecha, hace, nombreZona, num } from "@/lib/formato";
+import { ALCANCE, fecha, marcaCuidado, nombreZona, num, textoSenal } from "@/lib/formato";
 import { useAhora } from "@/lib/reloj";
 import { useVivo } from "@/lib/vivo";
 import { Pagina } from "@/components/vesta/encabezado";
@@ -16,6 +16,8 @@ import { Timeline } from "@/components/vesta/timeline";
 import { AlertCard } from "@/components/vesta/alertas";
 import { ConsentBanner } from "@/components/vesta/consent";
 import { SyncIndicator } from "@/components/vesta/sync-indicator";
+import { EmptyState } from "@/components/vesta/empty-state";
+import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/card";
 
 export default function Ficha() {
@@ -23,11 +25,27 @@ export default function Ficha() {
   const ahora = useAhora(15000);
   const vivo = useVivo((s) => s.personas[id]);
   const plano = useVivo((s) => s.plano);
-  const { data: ficha } = useFicha(id);
+  const { data: ficha, error } = useFicha(id);
   const fc = useTendencia(id, "fc", "24h", !!vivo?.monitoreado);
   const spo2 = useTendencia(id, "spo2", "24h", !!vivo?.monitoreado);
   const pasos = useTendencia(id, "pasos", "24h", !!vivo?.monitoreado);
   const p = vivo ?? ficha;
+  if (!p && error)
+    return (
+      <Pagina>
+        <EmptyState
+          como="h1"
+          titulo="No pudimos abrir esta ficha"
+          accion={
+            <Button asChild variant="secondary">
+              <Link href={`/eleam/${org}/residentes`}>Ver residentes</Link>
+            </Button>
+          }
+        >
+          {error.message}
+        </EmptyState>
+      </Pagina>
+    );
   if (!p) return <Pagina><div className="h-96 rounded-xl bg-bg" aria-busy="true" /></Pagina>;
   const cap = p.capacidades ?? {};
   const serie = (d?: { puntos: { valor: number }[] }) => d?.puntos.map((x) => x.valor);
@@ -45,12 +63,12 @@ export default function Ficha() {
             {p.nombres} {p.apellidos}
           </h1>
           <p className="mt-0.5 text-body text-muted">
-            {p.edad} años · {p.habitacion ? `${nombreZona(plano?.zonas, p.habitacion)}${p.cama ? `, cama ${p.cama}` : ""}` : "Sin habitación"} · {p.movilidad}
+            {p.edad} años · {p.habitacion ? `${nombreZona(plano?.zonas, p.habitacion)}${p.cama ? `, cama ${p.cama}` : ""}` : "Sin habitación"} {p.movilidad && `· ${p.movilidad}`}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <StatusBadge estado={p.estado} />
             {p.flags?.map((f) => (
-              <Chip key={f}>{f.replace("riesgo_", "Riesgo de ")}</Chip>
+              <Chip key={f}>{marcaCuidado(f, true)}</Chip>
             ))}
             <SyncIndicator persona={p} />
           </div>
@@ -98,7 +116,15 @@ export default function Ficha() {
           valor={p.bateria != null ? p.bateria : "—"}
           unidad="%"
           ts={p.ultima_senal}
-          aviso={p.en_muneca === false ? <span className="text-warn">Fuera de la muñeca</span> : <span>En la muñeca</span>}
+          aviso={
+            !p.dispositivo ? (
+              <span>Sin reloj</span>
+            ) : p.en_muneca === false ? (
+              <span className="text-warn">Fuera de la muñeca</span>
+            ) : p.en_muneca ? (
+              <span>En la muñeca</span>
+            ) : undefined
+          }
         />
       </div>
 
@@ -125,7 +151,7 @@ export default function Ficha() {
             <h2 id="ev-titulo" className="mb-3 text-h3 font-semibold">
               Eventos
             </h2>
-            <Timeline personaId={id} zonas={plano?.zonas} limite={14} />
+            <Timeline personaId={id} zonas={plano?.zonas} limite={8} />
           </section>
           <section className="vidrio rounded-xl border border-border bg-bg p-4 shadow-1" aria-labelledby="co-titulo">
             <h2 id="co-titulo" className="mb-2 flex items-center gap-2 text-h3 font-semibold">
@@ -151,7 +177,7 @@ export default function Ficha() {
             ) : (
               <p className="text-small text-muted">Sin consentimiento vigente.</p>
             )}
-            <Link href={`/eleam/${org}/registro?ver=consentimientos&persona=${id}`} className="mt-3 inline-block text-small font-medium text-accent-700 hover:underline">
+            <Link href={`/eleam/${org}/registro?ver=consentimientos&persona=${id}`} className="mt-2 inline-flex min-h-11 items-center text-small font-medium text-accent-700 hover:underline">
               Ver historial y editar
             </Link>
           </section>
@@ -180,7 +206,7 @@ export default function Ficha() {
               <p className="text-small text-muted">Nadie de la familia está vinculado todavía.</p>
             )}
           </section>
-          <p className="text-caption text-muted">Última señal {hace(p.ultima_senal, ahora)}</p>
+          {p.dispositivo && <p className="text-caption text-muted">{p.ultima_senal ? `Última señal ${textoSenal(p, ahora)}` : "Esperando la primera señal del reloj"}</p>}
         </aside>
       </div>
     </Pagina>

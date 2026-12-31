@@ -2,14 +2,15 @@
 // Consultas REST (TanStack Query). Los valores en vivo vienen del store; esto es historial y fichas.
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
+import { conPrevio } from "./previo";
 import type { Alerta, EventoApi, FichaPersona, Insight, PlanCfg, Tendencia } from "./tipos";
 
 export const useFicha = (pid: string, pulso?: number) =>
-  useQuery({ queryKey: ["ficha", pid, pulso], queryFn: () => api<FichaPersona>(`personas/${pid}`), staleTime: 5000 });
+  useQuery({ ...conPrevio(["ficha", pid, pulso]), queryFn: () => api<FichaPersona>(`personas/${pid}`), staleTime: 5000 });
 
 export const useTendencia = (pid: string, metrica: Tendencia["metrica"], rango: Tendencia["rango"], activo = true) =>
   useQuery({
-    queryKey: ["tendencia", pid, metrica, rango],
+    ...conPrevio(["tendencia", pid, metrica, rango], 3),
     queryFn: () => api<Tendencia>(`personas/${pid}/tendencias?metrica=${metrica}&rango=${rango}`),
     refetchInterval: 60_000,
     enabled: activo,
@@ -20,7 +21,7 @@ export const useInsights = (pid: string) =>
 
 export const useEventos = (pid: string, limite = 40) =>
   useQuery({
-    queryKey: ["eventos", pid, limite],
+    ...conPrevio(["eventos", pid, limite]),
     queryFn: () => api<EventoApi[]>(`personas/${pid}/eventos?limite=${limite}`),
     refetchInterval: 30_000,
   });
@@ -28,7 +29,7 @@ export const useEventos = (pid: string, limite = 40) =>
 /** `version` cambia la clave (p. ej. el pulso del WebSocket) sin ensuciar la URL. */
 export const useAlertasOrg = (slug: string, params = "", version = 0) =>
   useQuery({
-    queryKey: ["alertas", slug, params, version],
+    ...conPrevio(["alertas", slug, params, version]),
     queryFn: () => api<Alerta[]>(`orgs/${slug}/alertas${params ? `?${params.replace(/^\?/, "")}` : ""}`),
     refetchInterval: 30_000,
   });

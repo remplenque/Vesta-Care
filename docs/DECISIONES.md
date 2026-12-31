@@ -334,3 +334,30 @@ con menos movimiento, menos transparencia o más contraste el vidrio pasa a sól
 ### D-055 · Al cambiar de casa, la ubicación empieza de cero
 Una posición anterior a la llegada no dice si la persona está aquí: se ignora hasta que el reloj mande una nueva. Antes,
 quien se mudaba aparecía "Afuera" porque su última posición era de la casa anterior.
+
+### D-056 · Una alerta no revela más ubicación que la ficha
+Quien no puede ver dónde está la persona tampoco lo lee en el texto, la zona ni las coordenadas de una alerta. La
+excepción sigue siendo la emergencia, según los permisos vigentes. Rige igual en la API, el canal en vivo y el CSV.
+
+### D-057 · Un reloj recién puesto está "esperando", no "sin señal"
+Mientras un reloj asignado no haya hablado nunca, la persona aparece "Esperando la primera señal" y no hereda la última
+señal del reloj anterior. Quien no tiene reloj dice "Sin reloj", no una hora inventada.
+
+### D-058 · Las tendencias cuentan días completos de Chile
+Los rangos de 7 y 30 días parten a medianoche local: el primer día ya no es un pedazo que baja el promedio.
+
+### D-059 · La familia administra su círculo y sus solicitudes
+Quien cuida como principal puede quitar el acceso a un cuidador de apoyo, cancelar una invitación (libera el cupo al
+tiro) y retirar un traslado que nadie ha respondido. Todo pide confirmación salvo cancelar la invitación, que se puede
+volver a enviar, y queda en la auditoría.
+
+### D-060 · Un permiso vacío es una revocación
+No se puede guardar un consentimiento sin ningún permiso: para no compartir nada está "Revocar todo", que lo explica.
+
+### D-061 · Al cambiar de persona no se ven datos de la anterior
+Al paginar o cambiar de rango se mantiene el dato previo para que la pantalla no parpadee, pero solo si es de la misma
+persona u organización (`conPrevio`, `lib/previo.ts`). Un corte de red ya no cierra la sesión: se ofrece reintentar.
+
+### D-062 · En el teléfono, una tabla ancha es una lista
+Residentes y Bitácora pasan a tarjetas bajo 768 px (`useTelefono`). La cifra de un signo vital nunca se corta: si falta
+ancho, cede el gráfico que la acompaña.

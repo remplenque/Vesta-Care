@@ -1,4 +1,4 @@
-"""Barrido de diciembre: privacidad de las alertas, cambio de reloj, tendencias por día, círculo y traslados (D-056 a D-060)."""
+"""Barrido de diciembre: privacidad de las alertas, cambio de reloj, tendencias por día, círculo y traslados (D-056 a D-060 en DECISIONES.md)."""
 
 from __future__ import annotations
 

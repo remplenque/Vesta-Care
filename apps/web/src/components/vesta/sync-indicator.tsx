@@ -15,7 +15,7 @@ export function SyncIndicator({ persona, className }: { persona: Persona; classN
     return (
       <span className={cn("inline-flex items-center gap-1.5 text-small text-muted", className)}>
         <span aria-hidden className="size-2 rounded-full border border-dashed border-nodata" />
-        Sin datos {hace(persona.ultimo_dato ?? persona.ultima_senal, ahora)}
+        {persona.ultimo_dato ?? persona.ultima_senal ? `Sin datos ${hace(persona.ultimo_dato ?? persona.ultima_senal, ahora).replace(/^hace/, "desde hace")}` : "Esperando la primera señal"}
       </span>
     );
   if (consumo)

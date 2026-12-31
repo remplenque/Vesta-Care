@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 export function fraseEstado(p: Persona, vinculado: boolean): { texto: string; icono: typeof House; tono: "ok" | "warn" | "crit" | "muted" } {
   if (p.estado === "critica") return { texto: "Necesita ayuda", icono: Phone, tono: "crit" };
   if (p.estado === "sin_monitoreo") return { texto: "Sin monitoreo", icono: Lock, tono: "muted" };
-  if (p.sin_datos) return { texto: "Sin datos recientes", icono: Watch, tono: "muted" };
+  if (p.sin_datos) return { texto: p.dispositivo && !p.ultima_senal ? "Esperando su reloj" : "Sin datos recientes", icono: Watch, tono: "muted" };
   if (vinculado || p.ubicacion_resumen === "en_residencia") return { texto: "En la residencia", icono: House, tono: "ok" };
   if (p.ubicacion_resumen === "afuera" || p.ubicacion_resumen === "fuera")
     return { texto: p.afuera_desde ? `Afuera desde las ${hora(p.afuera_desde)}` : "Afuera", icono: MapPin, tono: p.estado === "atencion" ? "warn" : "ok" };
@@ -65,7 +65,7 @@ export function AlertaUrgente({ alerta, persona, slug, vinculado, puedeGestionar
               : `Avisamos al equipo de ${persona.org_nombre}. Todavía no confirma que la está atendiendo.`
           : alerta.regla === "R04_SALIDA"
             ? "Salió de la zona segura de su casa."
-            : "Contáctala ahora. Si no responde, pide ayuda cercana."}
+            : "Llama ahora. Si no contesta, pide ayuda a alguien que esté cerca."}
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
         <Button size="lg" variant={reconocida ? "secondary" : "primary"} onClick={() => avisar(`Demo: aquí se abriría la llamada a ${nombre}.`, "info")}>
@@ -80,7 +80,7 @@ export function AlertaUrgente({ alerta, persona, slug, vinculado, puedeGestionar
         )}
         {puedeGestionar && !reconocida && (
           <Button size="lg" variant="ghost" onClick={contactar} loading={ocupado}>
-            Ya la contacté
+            Ya hablé con {nombre}
           </Button>
         )}
       </div>
@@ -162,7 +162,7 @@ export function HeroPersona({ p, slug, vinculado }: { p: Persona; slug: string; 
               noAutorizado={!p.alcances.includes("vitales")}
             />
           ) : (
-            <MetricTile grande etiqueta="Oxígeno" icono={Droplet} valor={num(p.spo2)} unidad="%" ts={p.spo2_ts} noDisponible={cap.spo2?.nivel === "no" ? cap.spo2.nota : null} />
+            <MetricTile grande etiqueta="Oxígeno" icono={Droplet} valor={num(p.spo2)} unidad="%" ts={p.spo2_ts} noAutorizado={!p.alcances.includes("vitales")} noDisponible={cap.spo2?.nivel === "no" ? cap.spo2.nota : null} />
           )}
         </div>
       )}
@@ -178,7 +178,7 @@ export function HeroPersona({ p, slug, vinculado }: { p: Persona; slug: string; 
       )}
       {p.bateria != null && p.bateria < 20 && (
         <p className="flex items-center gap-2 text-small text-warn">
-          <BatteryMedium aria-hidden className="size-4" /> Recuérdale cargar el reloj esta noche. Última señal {hace(p.ultima_senal, ahora)}.
+          <BatteryMedium aria-hidden className="size-4" /> Recuérdale cargar el reloj. Última señal {hace(p.ultima_senal, ahora)}.
         </p>
       )}
     </section>

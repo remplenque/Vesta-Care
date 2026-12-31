@@ -7,6 +7,7 @@ import { useState } from "react";
 import { api, ErrorApi } from "@/lib/api";
 import { avisar } from "@/lib/avisos";
 import { ROL_TEXTO } from "@/lib/formato";
+import { useSesion } from "@/lib/sesion";
 import { useVivo } from "@/lib/vivo";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -22,11 +23,14 @@ interface Miembros {
 export default function Circulo() {
   const { org } = useParams<{ org: string }>();
   const rol = useVivo((s) => s.rol);
-  const { data, refetch } = useQuery({ queryKey: ["miembros", org], queryFn: () => api<Miembros>(`orgs/${org}/miembros`) });
+  const yo = useSesion((s) => s.yo);
+  const { data, refetch, isError } = useQuery({ queryKey: ["miembros", org], queryFn: () => api<Miembros>(`orgs/${org}/miembros`) });
   const [abierto, setAbierto] = useState(false);
   const [form, setForm] = useState({ nombre: "", email: "", rol: "cuidador_secundario" });
   const [error, setError] = useState<{ texto: string; plan?: boolean } | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [quitar, setQuitar] = useState<Miembros["miembros"][number] | null>(null);
+  const [cancelando, setCancelando] = useState<string | null>(null);
   const puedeInvitar = rol === "cuidador_principal";
   const enviar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,7 +48,34 @@ export default function Circulo() {
       setOcupado(false);
     }
   };
+  const cancelar = async (i: Miembros["invitaciones"][number]) => {
+    setCancelando(i.id);
+    try {
+      await api(`orgs/${org}/invitaciones/${i.id}`, { method: "DELETE" });
+      avisar(`Cancelaste la invitación de ${i.nombre || i.email}.`, "info");
+    } catch (e) {
+      avisar((e as Error).message, "error");
+    } finally {
+      await refetch();
+      setCancelando(null);
+    }
+  };
+  const quitarAcceso = async () => {
+    if (!quitar) return;
+    setOcupado(true);
+    try {
+      await api(`orgs/${org}/miembros/${quitar.id}`, { method: "DELETE" });
+      avisar(`${quitar.nombre} ya no tiene acceso.`, "info");
+      setQuitar(null);
+      await refetch();
+    } catch (e) {
+      avisar((e as Error).message, "error");
+    } finally {
+      setOcupado(false);
+    }
+  };
   const n = data?.miembros.length ?? 0;
+  const pendientes = data?.invitaciones.length ?? 0;
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-5 p-4 pb-28 sm:p-6 sm:pb-10">
       <header className="flex flex-wrap items-end justify-between gap-3">
@@ -53,16 +84,32 @@ export default function Circulo() {
           <p className="mt-1 text-body text-muted">Quienes reciben las alertas y pueden ver cómo está.</p>
         </div>
         {puedeInvitar && (
-          <Button onClick={() => setAbierto(true)}>
+          <Button
+            onClick={() => {
+              setError(null);
+              setAbierto(true);
+            }}
+          >
             <UserPlus aria-hidden /> Invitar
           </Button>
         )}
       </header>
       {data?.max_cuidadores != null && (
         <p className="tnum text-small text-muted">
-          {n} de {data.max_cuidadores} cuidadores en tu plan.
+          Usas {n + pendientes} de {data.max_cuidadores} lugares de tu plan
+          {pendientes ? `, contando ${pendientes === 1 ? "la invitación pendiente" : `las ${pendientes} invitaciones pendientes`}` : ""}.
+          {puedeInvitar && n + pendientes >= data.max_cuidadores && (
+            <>
+              {" "}
+              <Link href={`/familia/${org}/planes`} className="font-medium text-accent-700 underline">
+                Con Familia Plus puedes sumar más
+              </Link>
+              .
+            </>
+          )}
         </p>
       )}
+      {isError && !data && <p className="text-small text-muted">No pudimos cargar el círculo. Reintentaremos en un momento.</p>}
       <ul className="flex flex-col gap-2">
         {data?.miembros.map((m) => (
           <li key={m.id} className="vidrio flex items-center gap-3 rounded-lg border border-border bg-bg px-4 py-3">
@@ -74,25 +121,41 @@ export default function Circulo() {
                 .join("")}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-body font-medium">{m.nombre}</span>
+              <span className="block text-body font-medium">
+                {m.nombre}
+                {m.id === yo?.id && <span className="font-normal text-muted"> (tú)</span>}
+              </span>
               <span className="block text-small text-muted">{ROL_TEXTO[m.rol] ?? m.rol}</span>
             </span>
+            {puedeInvitar && m.rol === "cuidador_secundario" && (
+              <Button variant="ghost" size="sm" onClick={() => setQuitar(m)}>
+                Quitar acceso<span className="sr-only"> a {m.nombre}</span>
+              </Button>
+            )}
           </li>
         ))}
       </ul>
       {!!data?.invitaciones.length && (
         <section aria-labelledby="inv-t">
           <h2 id="inv-t" className="mb-2 text-h3 font-semibold">
-            Invitaciones
+            Invitaciones pendientes
           </h2>
           <ul className="flex flex-col gap-2">
             {data.invitaciones.map((i) => (
               <li key={i.id} className="vidrio flex items-center gap-3 rounded-lg border border-dashed border-border-strong bg-bg px-4 py-3 text-small">
-                <Mail aria-hidden className="size-4 text-muted" />
-                <span className="flex-1">
-                  {i.nombre || i.email} · {ROL_TEXTO[i.rol] ?? i.rol}
+                <Mail aria-hidden className="size-4 shrink-0 text-muted" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{i.nombre || i.email}</span>
+                  <span className="block truncate text-muted">
+                    {ROL_TEXTO[i.rol] ?? i.rol}
+                    {i.nombre ? ` · ${i.email}` : ""}
+                  </span>
                 </span>
-                <span className="text-muted">{i.estado === "pendiente" ? "Pendiente" : i.estado}</span>
+                {puedeInvitar && (
+                  <Button variant="ghost" size="sm" loading={cancelando === i.id} onClick={() => cancelar(i)}>
+                    Cancelar<span className="sr-only"> la invitación de {i.nombre || i.email}</span>
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
@@ -108,8 +171,8 @@ export default function Circulo() {
             <Campo etiqueta="Rol">
               {(p) => (
                 <Select {...p} value={form.rol} onChange={(e) => setForm({ ...form, rol: e.target.value })}>
-                  <option value="cuidador_secundario">Cuidador de apoyo · ve y recibe alertas</option>
-                  <option value="cuidador_principal">Cuidador principal · además gestiona</option>
+                  <option value="cuidador_secundario">Apoyo · ve y recibe alertas</option>
+                  <option value="cuidador_principal">Principal · además gestiona</option>
                 </Select>
               )}
             </Campo>
@@ -133,6 +196,21 @@ export default function Circulo() {
             </div>
           </form>
         </DialogContent>
+      </Dialog>
+      <Dialog open={!!quitar} onOpenChange={(o) => !o && setQuitar(null)}>
+        {quitar && (
+          <DialogContent titulo={`¿Quitarle el acceso a ${quitar.nombre}?`} descripcion="Círculo de cuidado">
+            <p className="text-body text-muted">Deja de ver los datos y de recibir alertas desde ahora. Puedes volver a invitar cuando quieras.</p>
+            <div className="mt-6 flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setQuitar(null)}>
+                Cancelar
+              </Button>
+              <Button variant="danger-soft" onClick={quitarAcceso} loading={ocupado}>
+                Quitar acceso
+              </Button>
+            </div>
+          </DialogContent>
+        )}
       </Dialog>
     </div>
   );

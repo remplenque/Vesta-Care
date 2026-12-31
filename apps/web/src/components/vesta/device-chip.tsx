@@ -40,7 +40,7 @@ export function DeviceChip({ persona, abierto: abiertoIni = false }: { persona: 
         type="button"
         onClick={() => setAbierto((a) => !a)}
         aria-expanded={abierto}
-        className="inline-flex h-9 max-w-full items-center gap-2 rounded-md border border-border bg-bg px-3 text-small text-text shadow-1 hover:border-border-strong focus-visible:shadow-focus focus-visible:outline-none"
+        className="inline-flex h-9 max-w-full max-sm:h-11 items-center gap-2 rounded-md border border-border bg-bg px-3 text-small text-text shadow-1 hover:border-border-strong focus-visible:shadow-focus focus-visible:outline-none"
       >
         <Icono aria-hidden className="size-4 shrink-0 stroke-[1.75] text-accent-500" />
         <span className="min-w-0 truncate font-medium">{d.nombre_fuente}</span>
