@@ -46,7 +46,7 @@ export default function Residentes() {
           <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
           <Input aria-label="Buscar residente" placeholder="Buscar por nombre o habitación" value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" />
         </div>
-        <div className="max-sm:flex-1 sm:w-52">
+        <div className="max-sm:flex-[1_1_9.5rem] sm:w-52">
           <Select aria-label="Filtrar por estado" value={estado} onChange={(e) => setEstado(e.target.value as typeof estado)}>
             <option value="todos">Estado: todos</option>
             {(Object.keys(ESTADO_TEXTO) as Estado[]).map((e) => (
@@ -56,7 +56,7 @@ export default function Residentes() {
             ))}
           </Select>
         </div>
-        <div className="max-sm:flex-1 sm:w-44">
+        <div className="max-sm:flex-[1_1_9.5rem] sm:w-44">
           <Select aria-label="Ordenar" value={orden} onChange={(e) => setOrden(e.target.value as typeof orden)}>
             <option value="habitacion">Por habitación</option>
             <option value="estado">Por estado</option>
@@ -74,9 +74,9 @@ export default function Residentes() {
                 href={`/eleam/${org}/residentes/${p.id}`}
                 className="vidrio elevable flex flex-col gap-2.5 rounded-lg border border-border bg-bg p-4 shadow-1 focus-visible:shadow-focus focus-visible:outline-none"
               >
-                <span className="flex items-center gap-3">
+                <span className="flex flex-wrap items-center gap-3">
                   <PersonaAvatar iniciales={p.iniciales} estado={p.estado} />
-                  <span className="min-w-0 flex-1">
+                  <span className="min-w-0 flex-[1_1_7rem]">
                     <span className="block truncate text-body font-semibold">
                       {p.nombres} {p.apellidos.split(" ")[0]}
                     </span>

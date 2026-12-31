@@ -177,4 +177,16 @@ test.describe("regresiones", () => {
     await page.getByRole("link", { name: "Volver al inicio" }).click();
     await page.waitForURL((u) => u.pathname === "/");
   });
+
+  test("en Registros se cambia de pestaña sin mover la página de lado, también con letra grande", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await entrar(page, "paula@losaromos.demo", `/eleam/${AROMOS}/registro`);
+    await page.evaluate(() => (document.documentElement.style.fontSize = "150%"));
+    await page.getByRole("navigation", { name: "Registros" }).getByRole("link", { name: "Consentimientos" }).click();
+    const titulo = page.getByRole("heading", { level: 1, name: "Consentimientos" });
+    await expect(titulo).toBeVisible();
+    const caja = await titulo.evaluate((e) => ({ izq: e.getBoundingClientRect().left, sobra: e.scrollWidth - e.clientWidth }));
+    expect(caja.izq).toBeGreaterThanOrEqual(0);
+    expect(caja.sobra).toBeLessThanOrEqual(1);
+  });
 });

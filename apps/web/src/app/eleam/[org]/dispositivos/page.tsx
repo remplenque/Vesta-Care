@@ -98,7 +98,7 @@ export default function Dispositivos() {
                   <I aria-hidden className="size-5 stroke-[1.75]" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <h2 className="truncate text-body font-semibold">{d.fuente_info.nombre}</h2>
+                  <h2 className="text-body font-semibold">{d.fuente_info.nombre}</h2>
                   <p className="truncate text-caption text-muted">{d.modelo}</p>
                   <p className="tnum truncate text-caption text-muted" title={d.id_externo}>
                     {d.id_externo}

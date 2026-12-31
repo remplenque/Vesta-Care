@@ -101,10 +101,10 @@ export function HeroPersona({ p, slug, vinculado }: { p: Persona; slug: string; 
     <section className="flex flex-col gap-4" aria-labelledby={`hero-${p.id}`}>
       <Link
         href={`/familia/${slug}/persona/${p.id}`}
-        className="vidrio elevable group flex items-center gap-4 rounded-xl border border-border bg-bg p-5 shadow-1 focus-visible:shadow-focus focus-visible:outline-none sm:p-6"
+        className="vidrio elevable group flex flex-wrap items-center gap-4 rounded-xl border border-border bg-bg p-5 shadow-1 focus-visible:shadow-focus focus-visible:outline-none sm:p-6"
       >
         <PersonaAvatar iniciales={p.iniciales} estado={p.estado} tamano="xl" />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_8rem]">
           <h2 id={`hero-${p.id}`} className="text-body text-muted">
             {p.nombres} {p.apellidos.split(" ")[0]}
           </h2>
@@ -128,7 +128,7 @@ export function HeroPersona({ p, slug, vinculado }: { p: Persona; slug: string; 
             {p.en_muneca === false && <span className="text-warn">Se sacó el reloj</span>}
           </div>
         </div>
-        <ChevronRight aria-hidden className="size-5 text-subtle transition-transform group-hover:translate-x-0.5" />
+        <ChevronRight aria-hidden className="max-[359px]:hidden size-5 text-subtle transition-transform group-hover:translate-x-0.5" />
       </Link>
       {p.monitoreado && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

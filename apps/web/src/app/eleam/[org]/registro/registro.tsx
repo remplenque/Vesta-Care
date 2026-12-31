@@ -20,10 +20,12 @@ const PESTANAS: { vista: VistaRegistro; texto: string; icono: typeof FileText }[
 /** Registros: lo que queda escrito del turno (bitácora), los cambios de residencia (traslados) y lo autorizado (consentimientos). */
 export function Registro({ slug, vista }: { slug: string; vista: VistaRegistro }) {
   const activa = useRef<HTMLAnchorElement>(null);
-  // Con letra grande las pestañas no caben: la abierta tiene que quedar a la vista.
-  // Con llaves: en Chrome nuevo `scrollIntoView` devuelve una promesa y React la tomaría como función de limpieza.
+  // Con letra grande las pestañas no caben: la abierta queda a la vista. Se mueve solo la tira; `scrollIntoView` correría
+  // también la página.
   useEffect(() => {
-    activa.current?.scrollIntoView({ inline: "center", block: "nearest" });
+    const li = activa.current?.parentElement;
+    const tira = li?.parentElement;
+    if (li && tira) tira.scrollLeft = li.offsetLeft - (tira.clientWidth - li.offsetWidth) / 2;
   }, [vista]);
   return (
     <Pagina>

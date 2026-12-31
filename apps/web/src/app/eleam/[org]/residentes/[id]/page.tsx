@@ -58,7 +58,7 @@ export default function Ficha() {
       </Link>
       <header className="mb-6 flex flex-wrap items-center gap-4">
         <PersonaAvatar iniciales={p.iniciales} estado={p.estado} tamano="xl" />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_10rem]">
           <h1 className="text-h1 font-bold">
             {p.nombres} {p.apellidos}
           </h1>

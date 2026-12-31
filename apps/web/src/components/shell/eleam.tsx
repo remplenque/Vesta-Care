@@ -52,7 +52,7 @@ export function ShellEleam({ slug, children }: { slug: string; children: ReactNo
                 aria-current={activa ? "page" : undefined}
                 className={cn(
                   "relative z-[1] flex items-center justify-center gap-2 rounded-full font-semibold transition-colors duration-[var(--dur)] ease-resorte focus-visible:shadow-focus focus-visible:outline-none",
-                  movil ? "h-11 px-1.5 text-small" : "h-10 px-5 text-small",
+                  movil ? "h-11 px-[6px] text-[min(0.875rem,4.8cqi)]" /* con letra grande crece hasta donde cabe, sin encimarse */ : "h-10 px-5 text-small",
                   activa ? "text-on-accent" : "text-muted hover:text-text",
                 )}
               >
@@ -85,7 +85,7 @@ export function ShellEleam({ slug, children }: { slug: string; children: ReactNo
           <div className="vidrio-flotante capsula flex h-12 min-w-0 items-center gap-4 justify-self-start rounded-full border border-border px-4">
             <Link href={`/eleam/${slug}/turno`} aria-label="Vesta Care, turno" className="inline-flex min-h-11 shrink-0 items-center rounded-full">
               {/* Con una urgencia y poco ancho (o letra grande) queda solo el símbolo: la píldora urgente manda. */}
-              <Logotipo tamano="sm" className={urgentes > 0 ? "[&>span]:hidden @min-[23rem]:[&>span]:inline" : undefined} />
+              <Logotipo tamano="sm" className={urgentes > 0 ? "[&>span]:hidden @min-[23rem]:[&>span]:inline" : "[&>span]:hidden @min-[19rem]:[&>span]:inline"} />
             </Link>
             <div className="hidden items-center gap-3 xl:flex">
               <span aria-hidden className="h-6 w-px bg-border" />

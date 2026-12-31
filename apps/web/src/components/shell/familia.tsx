@@ -28,9 +28,10 @@ export function ShellFamilia({ slug, children }: { slug: string; children: React
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="barra">
-        <div className="mx-auto flex h-16 max-w-[960px] items-center gap-3 px-3 sm:px-6">
+        <div className="@container mx-auto flex h-16 max-w-[960px] items-center gap-3 px-3 sm:px-6">
           <Link href={`/familia/${slug}/hoy`} aria-label="Vesta Care, inicio" className="vidrio-flotante capsula inline-flex shrink-0 h-12 items-center rounded-full border border-border px-4">
-            <Logotipo tamano="sm" />
+            {/* Con letra grande y poco ancho queda solo el símbolo. */}
+            <Logotipo tamano="sm" className="[&>span]:hidden @min-[17rem]:[&>span]:inline" />
           </Link>
           {vinculado && org && (
             <span className="hidden rounded-full border border-accent-200 bg-accent-50 px-3 py-1 text-small font-semibold text-accent-700 sm:inline">
@@ -68,7 +69,7 @@ export function ShellFamilia({ slug, children }: { slug: string; children: React
       </main>
       <nav
         aria-label="Secciones"
-        className="vidrio-flotante capsula flota fixed inset-x-4 bottom-[calc(12px+env(safe-area-inset-bottom))] z-40 rounded-full border border-border p-1 sm:hidden"
+        className="vidrio-flotante capsula flota @container fixed inset-x-4 bottom-[calc(12px+env(safe-area-inset-bottom))] z-40 rounded-full border border-border p-1 sm:hidden"
       >
         <ul className="relative grid" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
           <Lente enLista arrastrable className="bg-accent-100 shadow-[inset_0_0_0_1px_var(--accent-200)]" />
@@ -80,7 +81,7 @@ export function ShellFamilia({ slug, children }: { slug: string; children: React
                 <Link
                   href={`/familia/${slug}/${t.ruta}`}
                   aria-current={activa ? "page" : undefined}
-                  className={cn("relative z-[1] flex min-h-[60px] flex-col py-1.5 items-center justify-center gap-0.5 rounded-full text-caption font-semibold transition-colors focus-visible:shadow-focus focus-visible:outline-none", activa ? "text-accent-700" : "text-muted")}
+                  className={cn("relative z-[1] flex min-h-[60px] flex-col py-1.5 items-center justify-center gap-0.5 rounded-full text-[min(0.8125rem,4.9cqi)] font-semibold transition-colors focus-visible:shadow-focus focus-visible:outline-none", activa ? "text-accent-700" : "text-muted")}
                 >
                   <Icono aria-hidden className="size-6 stroke-[1.75]" />
                   {t.texto}
