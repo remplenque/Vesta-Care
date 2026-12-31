@@ -87,11 +87,11 @@ export default function Hoy() {
 
       {recientes.length > 0 && (
         <section aria-labelledby="recientes">
-          <div className="mb-3 flex items-baseline justify-between">
+          <div className="mb-3 flex items-center justify-between">
             <h2 id="recientes" className="text-h3 font-semibold">
               Avisos recientes
             </h2>
-            <Link href={`/familia/${org}/alertas`} className="text-small font-medium text-accent-700 hover:underline">
+            <Link href={`/familia/${org}/alertas`} className="-my-3 -mr-2 inline-flex h-11 items-center rounded-md px-2 text-small font-medium text-accent-700 hover:underline focus-visible:shadow-focus focus-visible:outline-none">
               Ver todos
             </Link>
           </div>

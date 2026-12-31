@@ -209,7 +209,8 @@ vercel deploy --prod
 | `INICIAR_TCP` | `false` | Vercel no acepta TCP entrante |
 | `WS_MAX_S` | `280` | Renovar el WebSocket antes del límite de 300 s |
 | `DEMO_MODE` | `true` | Habilita el simulador y el atajo `/entrar` |
-| `JWT_SECRET` | aleatorio | Firma de las sesiones |
+| `JWT_SECRET` | aleatorio, 32+ caracteres | Firma de las sesiones |
+| `INGEST_KEY` | aleatorio | Solo con `DEMO_MODE=false`: sin ella `/ingest` no recibe relojes |
 
 La API usa la conexión **directa** de Neon (`DATABASE_URL_UNPOOLED`): `LISTEN` y los candados de sesión que evitan
 sembrar dos veces no funcionan detrás del pooler. El build del servicio API copia `config/` y `seed/` dentro de

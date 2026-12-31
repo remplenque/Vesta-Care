@@ -46,6 +46,7 @@ async function traer() {
   try {
     const r = await fetch("/api/sim/estado", { cache: "no-store" });
     if (r.ok) useRelojStore.getState().sincronizar(await r.json());
+    else if (r.status === 404 && sondeo) clearInterval(sondeo); // fuera de la demo no hay reloj virtual: vale la hora real
   } catch {}
 }
 

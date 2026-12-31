@@ -3,12 +3,13 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { useSesion } from "@/lib/sesion";
-import { useSocketOrg } from "@/lib/socket";
+import { reconectarYa, useSocketOrg } from "@/lib/socket";
 import { useVivo } from "@/lib/vivo";
 import { useSincronizarReloj } from "@/lib/reloj";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/vesta/empty-state";
 import { Isotipo } from "@/components/marca/marca";
+import { useSinConexion } from "./conexion";
 
 /** Nombre de cada sección en la pestaña del navegador: con varias abiertas hay que poder distinguirlas. */
 const SECCION: Record<string, string> = {
@@ -46,16 +47,23 @@ export function useTituloDocumento() {
 
 export function Guardia({ slug, children }: { slug: string; children: ReactNode }) {
   const router = useRouter();
-  const { yo, cargando, cargar, error: sinConexion } = useSesion();
+  const { yo, cargando, cargar, vencida, error: sinConexion } = useSesion();
+  const tarda = useSinConexion() != null;
+  const ruta = usePathname();
   const conexion = useVivo((s) => s.conexion);
   const error = useVivo((s) => s.error);
   const org = useVivo((s) => s.org);
   useSincronizarReloj();
   useEffect(() => {
     cargar().then((y) => {
-      if (!y && !useSesion.getState().error) router.replace("/");
+      const s = useSesion.getState();
+      if (!y && !s.error && !s.vencida) router.replace(`/?volver=${encodeURIComponent(window.location.pathname)}`);
     });
   }, [cargar, router]);
+  useEffect(() => {
+    // Al volver a entrar, sigue donde estaba.
+    if (vencida) router.replace(`/?volver=${encodeURIComponent(ruta ?? "/")}`);
+  }, [vencida, router, ruta]);
   useSocketOrg(yo ? slug : null, yo?.id ?? null);
 
   if (conexion === "sin_acceso")
@@ -92,6 +100,14 @@ export function Guardia({ slug, children }: { slug: string; children: ReactNode 
         <div className="flex flex-col items-center gap-3 text-muted">
           <Isotipo className="size-14" vivo />
           <p className="text-small">Cargando…</p>
+          {tarda && (
+            <div role="status" className="flex flex-col items-center gap-3 text-center">
+              <p className="max-w-xs text-small">Está tardando más de lo normal. Revisa tu conexión; seguimos intentando.</p>
+              <Button variant="secondary" onClick={reconectarYa}>
+                Reintentar ahora
+              </Button>
+            </div>
+          )}
         </div>
       </main>
     );

@@ -49,7 +49,8 @@ y conservan los parámetros.
 
 `NEXT_PUBLIC_WS_URL` fuerza otra URL de WebSocket si hace falta.
 
-- `lib/api.ts`: cliente HTTP; el token de sesión vive en `localStorage`.
+- `lib/api.ts`: cliente HTTP; la sesión es una cookie `HttpOnly` que pone la API; en `localStorage` solo queda la
+  marca `vesta.sesion`. `src/proxy.ts` y `lib/csp.ts` ponen la política de contenido con un nonce por visita (D-067).
 - `lib/socket.ts`: un WebSocket por organización con reconexión exponencial. Los códigos 4401/4403/4404 significan
   "sin acceso" y no se reintentan. El código **4000** es la renovación que pide la API antes del límite de la
   plataforma: se reabre al instante sin mostrar "reconectando".

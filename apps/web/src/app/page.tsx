@@ -1,5 +1,10 @@
+import { Suspense } from "react";
 import { Entrada } from "./entrada";
 
 export default function Page() {
-  return <Entrada />;
+  return (
+    <Suspense>
+      <Entrada />
+    </Suspense>
+  );
 }

@@ -414,7 +414,7 @@ export function EditorPlano({
           {zSel ? (
             <div className="flex flex-col gap-3">
               <p className="text-caption font-medium text-muted">Zona seleccionada · {zSel.id}</p>
-              <Campo etiqueta="Nombre">{(p) => <Input {...p} value={zSel.nombre} onChange={(e) => actualizar(zSel.id, { nombre: e.target.value }, `nombre:${zSel.id}`)} />}</Campo>
+              <Campo etiqueta="Nombre">{(p) => <Input {...p} maxLength={60} value={zSel.nombre} onChange={(e) => actualizar(zSel.id, { nombre: e.target.value }, `nombre:${zSel.id}`)} />}</Campo>
               <Campo etiqueta="Tipo">
                 {(p) => (
                   <Select {...p} value={zSel.tipo} onChange={(e) => {

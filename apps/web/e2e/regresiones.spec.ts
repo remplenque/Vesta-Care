@@ -74,7 +74,8 @@ test.describe("regresiones", () => {
       data: { ...vigente, alcances: vigente.alcances.filter((a) => a !== "vitales") },
     });
     expect(r.ok()).toBeTruthy();
-    await expect(page.getByText("No autorizado por la persona")).toHaveCount(2); // pulso y oxígeno
+    // Exacto: el gráfico dice además "Pulso: no autorizado…" y a veces alcanza a cargar antes.
+    await expect(page.getByText("No autorizado por la persona", { exact: true })).toHaveCount(2); // pulso y oxígeno
     await page.reload();
     await expect(page.getByText(/Pulso: no autorizado por la persona/)).toBeVisible();
   });

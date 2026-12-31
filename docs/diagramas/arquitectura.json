@@ -118,7 +118,7 @@
       "line": 34,
       "note": "evaluar(): R01–R10 por evento; tick() para R08/R11"
     },
-    {"id":"ws","file":"apps/api/vesta/routers/ws.py","line":17,"note":"/ws/orgs/{org}?token="},
+    {"id":"ws","file":"apps/api/vesta/routers/ws.py","line":17,"note":"/ws/orgs/{org} (cookie de sesión)"},
     {"id":"reloj","file":"apps/api/vesta/adapters/gcare_4g.py","line":1}
   ],
   "out": "../../apps/web/public/explicadores/arquitectura.html"

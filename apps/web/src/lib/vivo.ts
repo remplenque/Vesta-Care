@@ -17,6 +17,8 @@ interface EstadoVivo {
   ahoraServidor: string | null;
   conexion: Conexion;
   error: string | null;
+  /** Desde cuándo (hora real) no llega nada: mientras dure, lo que se ve puede estar atrasado. */
+  sinConexionDesde: number | null;
   /** Últimos eventos por persona (para la línea de tiempo en vivo). */
   eventos: Record<string, EventoApi[]>;
   notificaciones: Notificacion[];
@@ -55,6 +57,7 @@ const VACIO = {
   eventos: {},
   notificaciones: [],
   conexion: "conectando",
+  sinConexionDesde: null,
 } satisfies Partial<EstadoVivo>;
 
 export const useVivo = create<EstadoVivo>((set, get) => ({
@@ -69,12 +72,14 @@ export const useVivo = create<EstadoVivo>((set, get) => ({
   ahoraServidor: null,
   conexion: "conectando",
   error: null,
+  sinConexionDesde: null,
   eventos: {},
   notificaciones: [],
   pulso: 0,
   cambios: 0,
   usuarioId: null,
-  setConexion: (conexion, error = null) => set({ conexion, error }),
+  setConexion: (conexion, error = null) =>
+    set((s) => ({ conexion, error, sinConexionDesde: conexion === "reconectando" ? (s.sinConexionDesde ?? Date.now()) : null })),
   vaciar: () => set({ slug: null, usuarioId: null, ...VACIO }),
   reiniciar: (slug, usuarioId) => {
     if (get().slug === slug && get().usuarioId === usuarioId) return;
@@ -96,6 +101,7 @@ export const useVivo = create<EstadoVivo>((set, get) => ({
           ahoraServidor: m.ahora,
           conexion: "en_vivo",
           error: null,
+          sinConexionDesde: null,
           pulso: s.pulso + 1,
         });
         return;

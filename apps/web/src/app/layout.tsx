@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { Atkinson_Hyperlegible_Mono, Atkinson_Hyperlegible_Next } from "next/font/google";
 import { SCRIPT_TEMA } from "@/lib/tema-script";
 import { Providers } from "./providers";
@@ -38,12 +39,13 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="es-CL" data-tema="oscuro" suppressHydrationWarning className={`${atkinson.variable} ${atkinsonMono.variable} h-full antialiased`}>
       <head>
         {/* Tema guardado o el del sistema, antes del primer cuadro (ver lib/tema.ts). */}
-        <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />
       </head>
       <body className="min-h-full text-text">
         <a

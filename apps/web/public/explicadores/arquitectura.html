@@ -473,7 +473,7 @@ path.it-floor{fill:var(--sc-ink);fill-opacity:.04;stroke:var(--sc-ink);stroke-op
 .ek-link .e-token,.e-token.t-link{fill:var(--sc-link)}
 </style>
 <script type="text/plain" id="sc-token-names">--sc-paper,--sc-paper-2,--sc-ink,--sc-ink-strong,--sc-muted,--sc-soft,--sc-rule,--sc-rule-solid,--sc-accent,--sc-accent-tint,--sc-link,--sc-node,--sc-store,--sc-external,--sc-series-1,--sc-series-2,--sc-series-3,--sc-series-4,--sc-series-5,--sc-ax-shade,--sc-ax-lift,--sc-ax-screen,--sc-ax-dark-edge,--sc-ax-t-o,--sc-ax-l-o,--sc-ax-r-o,--sc-on-v00,--sc-on-v01,--sc-on-v10,--sc-on-v11,--sc-font-serif,--sc-font-sans,--sc-font-mono</script>
-<script type="application/json" id="sc-meta">{"type":"Architecture","groups":{},"labels":{"input":"Dispositivo","security":"Privacidad","store":"Datos","external":"Pantalla","async":"En lote","backend":"Servicio","focal":"Clave del flujo","primary":"Camino de una alerta","default":"Llamada"},"evidence":{"ingesta":[{"file":"apps/api/vesta/ingest/pipeline.py","line":33,"note":"ingerir(): adaptador → normalizador → guardia → reglas"}],"consent":[{"file":"apps/api/vesta/ingest/pipeline.py","line":68,"note":"sin alcance vigente el evento se descarta y se audita"}],"reglas":[{"file":"apps/api/vesta/rules/motor.py","line":34,"note":"evaluar(): R01–R10 por evento; tick() para R08/R11"}],"ws":[{"file":"apps/api/vesta/routers/ws.py","line":17,"note":"/ws/orgs/{org}?token="}],"reloj":[{"file":"apps/api/vesta/adapters/gcare_4g.py","line":1}]}}</script>
+<script type="application/json" id="sc-meta">{"type":"Architecture","groups":{},"labels":{"input":"Dispositivo","security":"Privacidad","store":"Datos","external":"Pantalla","async":"En lote","backend":"Servicio","focal":"Clave del flujo","primary":"Camino de una alerta","default":"Llamada"},"evidence":{"ingesta":[{"file":"apps/api/vesta/ingest/pipeline.py","line":33,"note":"ingerir(): adaptador → normalizador → guardia → reglas"}],"consent":[{"file":"apps/api/vesta/ingest/pipeline.py","line":68,"note":"sin alcance vigente el evento se descarta y se audita"}],"reglas":[{"file":"apps/api/vesta/rules/motor.py","line":34,"note":"evaluar(): R01–R10 por evento; tick() para R08/R11"}],"ws":[{"file":"apps/api/vesta/routers/ws.py","line":17,"note":"/ws/orgs/{org} (cookie de sesión)"}],"reloj":[{"file":"apps/api/vesta/adapters/gcare_4g.py","line":1}]}}</script>
 </head>
 <body>
 <main class="sc-page">
@@ -490,7 +490,7 @@ path.it-floor{fill:var(--sc-ink);fill-opacity:.04;stroke:var(--sc-ink);stroke-op
 <figcaption class="sc-caption">Cada dato entra por la ingesta, pasa la guardia de consentimiento (sin permiso vigente, el dato no existe), se guarda y alimenta el motor de reglas R01–R11. Si una regla se cumple, la alerta sale por WebSocket al panel del turno y a la familia.</figcaption>
 </figure>
 <p class="sc-status" role="status" aria-live="polite"></p>
-<details class="sc-evidence"><summary>Fuentes (5)</summary><div>ingesta — <code>apps/api/vesta/ingest/pipeline.py:33</code> · ingerir(): adaptador → normalizador → guardia → reglas</div><div>consent — <code>apps/api/vesta/ingest/pipeline.py:68</code> · sin alcance vigente el evento se descarta y se audita</div><div>reglas — <code>apps/api/vesta/rules/motor.py:34</code> · evaluar(): R01–R10 por evento; tick() para R08/R11</div><div>ws — <code>apps/api/vesta/routers/ws.py:17</code> · /ws/orgs/{org}?token=</div><div>reloj — <code>apps/api/vesta/adapters/gcare_4g.py:1</code></div></details>
+<details class="sc-evidence"><summary>Fuentes (5)</summary><div>ingesta — <code>apps/api/vesta/ingest/pipeline.py:33</code> · ingerir(): adaptador → normalizador → guardia → reglas</div><div>consent — <code>apps/api/vesta/ingest/pipeline.py:68</code> · sin alcance vigente el evento se descarta y se audita</div><div>reglas — <code>apps/api/vesta/rules/motor.py:34</code> · evaluar(): R01–R10 por evento; tick() para R08/R11</div><div>ws — <code>apps/api/vesta/routers/ws.py:17</code> · /ws/orgs/{org} (cookie de sesión)</div><div>reloj — <code>apps/api/vesta/adapters/gcare_4g.py:1</code></div></details>
 </main>
 <script>const __scScopeCss = function scopeCss(css, id) {
   const sel = (list) => list.split(',').map((s) => {
@@ -1341,9 +1341,9 @@ path.it-floor{fill:var(--sc-ink);fill-opacity:.04;stroke:var(--sc-ink);stroke-op
     return { format, scale: Math.round(k * 1000) / 1000, width, height, fps, minTextPx, warn };
   }
   const LIBS = {
-    gifenc: 'https://cdn.jsdelivr.net/npm/gifenc@1.0.3/dist/gifenc.esm.js',
-    mp4: 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.mjs',
-    webm: 'https://cdn.jsdelivr.net/npm/webm-muxer@5.1.4/build/webm-muxer.mjs',
+    gifenc: '/explicadores/lib/gifenc-1.0.3.js',
+    mp4: '/explicadores/lib/mp4-muxer-5.2.2.js',
+    webm: '/explicadores/lib/webm-muxer-5.1.4.js',
   };
   const libCache = {};
   function lib(name) {

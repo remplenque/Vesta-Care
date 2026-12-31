@@ -1,5 +1,5 @@
 // Uso: node scripts/mirar.mjs <email|-> <ruta> <salida.png> [ancho] [alto] [esperaMs]
-// Entra como el usuario demo (token en localStorage) y toma una captura. Imprime errores de consola.
+// Entra como el usuario demo (cookie de sesión) y toma una captura. Imprime errores de consola.
 // TEMA=claro|oscuro fija el tema (sin TEMA, el del sistema: claro en Chromium sin preferencia).
 import { chromium } from "@playwright/test";
 
@@ -17,7 +17,8 @@ page.on("pageerror", (e) => errores.push(String(e)));
 if (email && email !== "-") {
   const r = await fetch(`${API}/api/auth/demo-login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, password: "vesta1234" }) });
   const { token } = await r.json();
-  await page.addInitScript((t) => localStorage.setItem("vesta.token", t), token);
+  await ctx.addCookies([{ name: "vesta_sesion", value: token, url: BASE, httpOnly: true, sameSite: "Strict" }]);
+  await page.addInitScript(() => localStorage.setItem("vesta.sesion", "1"));
 }
 await page.goto(BASE + ruta, { waitUntil: "networkidle" });
 await page.waitForTimeout(+espera);

@@ -7,6 +7,7 @@ import { cn } from "@/lib/cn";
 import { useVivo } from "@/lib/vivo";
 import { Logotipo } from "@/components/marca/marca";
 import { Lente } from "@/components/ui/lente";
+import { AvisoConexion } from "./conexion";
 import { Notificaciones } from "./notificaciones";
 import { TemaBoton } from "./tema-boton";
 import { useTituloDocumento } from "./guardia";
@@ -63,6 +64,7 @@ export function ShellFamilia({ slug, children }: { slug: string; children: React
             <Notificaciones />
           </div>
         </div>
+        <AvisoConexion />
       </header>
       <main id="contenido" className="mx-auto w-full max-w-[1100px] flex-1">
         {children}

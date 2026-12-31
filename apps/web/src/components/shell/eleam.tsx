@@ -13,6 +13,7 @@ import { Logotipo } from "@/components/marca/marca";
 import { EnVivo } from "@/components/vesta/sync-indicator";
 import { Menu, MenuContenido, MenuDisparador, MenuEtiqueta, MenuGrupoRadio, MenuItem, MenuItemRadio, MenuSeparador } from "@/components/ui/menu";
 import { Lente } from "@/components/ui/lente";
+import { AvisoConexion } from "./conexion";
 import { Notificaciones } from "./notificaciones";
 import { TemaBoton } from "./tema-boton";
 import { useTituloDocumento } from "./guardia";
@@ -120,6 +121,7 @@ export function ShellEleam({ slug, children }: { slug: string; children: ReactNo
         </div>
         </div>
         {pestanas(true)}
+        <AvisoConexion />
       </header>
       <main id="contenido" className="min-w-0 flex-1">
         {children}

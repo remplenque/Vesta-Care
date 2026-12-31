@@ -130,8 +130,12 @@ const DIAGRAMA = [
     `let theme = params.get('theme') || store.get('theme') || 'auto';`,
     `let theme = params.get('theme') || (() => { try { return { claro: 'light', oscuro: 'dark' }[localStorage.getItem('vesta-tema')]; } catch (e) { return null; } })() || store.get('theme') || 'auto';`,
   ),
+  // Exportar en GIF o video: las librerías van en lib/, no en un CDN (D-066).
+  T("https://cdn.jsdelivr.net/npm/gifenc@1.0.3/dist/gifenc.esm.js", "/explicadores/lib/gifenc-1.0.3.js"),
+  T("https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.mjs", "/explicadores/lib/mp4-muxer-5.2.2.js"),
+  T("https://cdn.jsdelivr.net/npm/webm-muxer@5.1.4/build/webm-muxer.mjs", "/explicadores/lib/webm-muxer-5.1.4.js"),
 ];
-editar("arquitectura.html", DIAGRAMA);
+editar("arquitectura.html", [...DIAGRAMA, T("/ws/orgs/{org}?token=", "/ws/orgs/{org} (cookie de sesión)")]);
 editar("ciclo-alerta.html", DIAGRAMA);
 
 // ---------------------------------------------------------------- teléfono: nada encimado ni fuera del marco

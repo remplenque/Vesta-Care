@@ -380,3 +380,22 @@ responde 409: se elige entre ver la versión nueva o seguir con la propia. El se
 El despiece del reloj cargaba three.js desde un CDN y sin él quedaba en blanco. Va empaquetado en
 `public/explicadores/lib`. `scripts/explicadores/ajustes.mjs` es el último paso de `pnpm explicadores`: traduce los
 controles de los kits, sigue el tema de Vesta y acomoda el teléfono. No edites los HTML a mano.
+
+### D-067 · La sesión no queda al alcance de la página
+El token dejó `localStorage` y viaja en una cookie `HttpOnly`, `SameSite=Strict`. Salir la invalida en el servidor
+(`sesiones_cerradas`), en todas las pestañas. Alrededor de eso:
+- **Origen:** la API rechaza cambios y WebSockets que vengan de otro sitio, y cuerpos de más de 1 MB.
+- **Entrada:** tras 8 intentos fallidos por cuenta y equipo (40 por cuenta, 60 por IP) hay que esperar hasta 15 min. La
+  cuenta vive en memoria: con varias instancias, el límite es por instancia.
+- **Contraseñas:** PBKDF2 con 600.000 vueltas; las antiguas se actualizan solas al entrar.
+- **Páginas:** solo corren scripts con el nonce de la visita y solo se conversa con la propia API. Los explicadores, que
+  llevan sus scripts en línea, tienen una política aparte (`next.config.ts`).
+- **Fuera de la demo:** sin un `JWT_SECRET` propio la API no parte, `/ingest` exige `INGEST_KEY` y no hay `/docs`.
+
+### D-068 · Un corte de conexión se dice siempre
+Una red caída no cierra el WebSocket, así que la pantalla podía seguir "en vivo" con datos viejos. Ahora el cliente
+pregunta si no oye nada en 12 s, y a los 3 s de corte aparece una franja en todas las vistas y tamaños con la edad de lo
+que se ve y "Reintentar ahora". Si la sesión vence, la entrada lo explica y al volver se sigue en la misma pantalla.
+
+### D-069 · Un error espera a que lo lean
+Los avisos de error duran 12 s (los demás, 5) y la cuenta se detiene mientras el puntero o el foco están encima.

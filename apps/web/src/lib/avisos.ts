@@ -18,8 +18,8 @@ export const useAvisos = create<Avisos>((set) => ({
   lista: [],
   avisar: (texto, tono = "ok") => {
     const id = ++n;
-    set((s) => ({ lista: [...s.lista.slice(-2), { id, texto, tono }] }));
-    setTimeout(() => set((s) => ({ lista: s.lista.filter((a) => a.id !== id) })), 4200);
+    // El mismo aviso repetido (varios intentos sin red) se muestra una vez, con su tiempo renovado.
+    set((s) => ({ lista: [...s.lista.filter((a) => a.texto !== texto).slice(-2), { id, texto, tono }] }));
   },
   quitar: (id) => set((s) => ({ lista: s.lista.filter((a) => a.id !== id) })),
 }));

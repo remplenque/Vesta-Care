@@ -382,5 +382,6 @@ export type MensajeWs =
   | { t: "plano"; plano: Plano }
   | { t: "recargar"; motivo: string }
   | { t: "reset" }
+  | { t: "pong" }
   | { t: "traslado"; accion: string; traslado_id: string }
   | { t: "escenario"; accion: string; escenario: string };
