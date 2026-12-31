@@ -49,7 +49,7 @@ def test_sin_permiso_de_ubicacion_la_alerta_no_dice_donde(cliente):  # noqa: F81
 
 def test_cambiar_permisos_refresca_lo_que_esta_en_pantalla(cliente):  # noqa: F811
     tok = login(cliente, "paula@losaromos.demo")["token"]
-    with cliente.websocket_connect(f"/ws/orgs/los-aromos?token={tok}") as w:
+    with cliente.websocket_connect("/ws/orgs/los-aromos", headers=h(tok)) as w:
         w.receive_json()
         cliente.post(f"/api/personas/{uid('persona', 'r08')}/consentimientos", headers=h(tok), json={"otorgado_por": "persona", "alcances": ["vitales"]})
         assert "recargar" in [w.receive_json()["t"] for _ in range(2)]
@@ -234,7 +234,7 @@ def test_quitar_el_acceso_corta_lo_que_estaba_abierto(cliente):  # noqa: F811
 
     sec, pri, org = _secundario(cliente)
     s, p = login(cliente, sec), login(cliente, pri)
-    with cliente.websocket_connect(f"/ws/orgs/{org}?token={s['token']}") as w:
+    with cliente.websocket_connect(f"/ws/orgs/{org}", headers=h(s['token'])) as w:
         assert w.receive_json()["t"] == "snapshot"
         assert cliente.delete(f"/api/orgs/{org}/miembros/{p['usuario']['id']}", headers=h(s["token"])).status_code == 403
         assert cliente.delete(f"/api/orgs/{org}/miembros/{p['usuario']['id']}", headers=h(p["token"])).status_code == 422

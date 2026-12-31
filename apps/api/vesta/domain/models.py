@@ -117,6 +117,14 @@ class Usuario(Base):
     membresias: Mapped[list[Membresia]] = relationship(lazy="selectin", cascade="all, delete-orphan")
 
 
+class SesionCerrada(Base):
+    """Sesiones de las que alguien salió. La fila sobra cuando el token vence por su cuenta."""
+
+    __tablename__ = "sesiones_cerradas"
+    jti: Mapped[str] = mapped_column(String(32), primary_key=True)
+    vence_en: Mapped[datetime] = mapped_column(UTCDateTime, index=True)
+
+
 class Membresia(Base):
     __tablename__ = "membresias"
     usuario_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("usuarios.id", ondelete="CASCADE"), primary_key=True)

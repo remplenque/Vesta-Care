@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -42,7 +43,9 @@ class Red:
     def __init__(self, api: str, tcp_host: str, tcp_port: int) -> None:
         self.api = api.rstrip("/")
         self.tcp_host, self.tcp_port = tcp_host, tcp_port
-        self.http = httpx.AsyncClient(timeout=10)
+        # La misma INGEST_KEY de la API, si la hay (fuera de la demo es obligatoria).
+        clave = os.environ.get("INGEST_KEY")
+        self.http = httpx.AsyncClient(timeout=10, headers={"X-Vesta-Key": clave} if clave else None)
         self.tcp: dict[str, tuple[asyncio.StreamReader, asyncio.StreamWriter]] = {}
         self.lectores: set[asyncio.Task] = set()  # sin una referencia, el recolector puede botar la tarea a medio leer
         self.enviados: dict[str, int] = {}

@@ -58,8 +58,8 @@ def acceso_persona(ctx: Ctx, pid: uuid.UUID) -> tuple[PersonaVivo, str]:
     raise prohibido("No tienes acceso a esta persona")
 
 
-def es_representante(ctx: Ctx, representante: dict | None) -> bool:
-    return bool(representante and representante.get("nombre", "").strip().lower() == ctx.nombre.strip().lower())
+def es_representante(ctx: Ctx, pid: uuid.UUID) -> bool:
+    return vivo.representa(ctx.usuario_id, persona_viva(pid))
 
 
 def puede(rol: str) -> dict[str, bool]:

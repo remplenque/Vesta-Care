@@ -89,8 +89,8 @@ def test_tendencias_y_limite_de_plan(cliente):
 def test_ws_filtrado_por_rol(cliente):
     paula = login(cliente, "paula@losaromos.demo")["token"]
     claudia = login(cliente, "claudia@familia.demo")["token"]
-    with cliente.websocket_connect(f"/ws/orgs/los-aromos?token={paula}") as wp, \
-            cliente.websocket_connect(f"/ws/orgs/los-aromos?token={claudia}") as wc:
+    with cliente.websocket_connect("/ws/orgs/los-aromos", headers=h(paula)) as wp, \
+            cliente.websocket_connect("/ws/orgs/los-aromos", headers=h(claudia)) as wc:
         sp, sc = wp.receive_json(), wc.receive_json()
         assert sp["t"] == sc["t"] == "snapshot"
         assert len(sp["personas"]) == 12 and len(sc["personas"]) == 1
@@ -120,10 +120,10 @@ def test_ws_rechaza_token_y_org_ajena(cliente):
 
     caro = login(cliente, "carolina@familia.demo")["token"]
     with pytest.raises(WebSocketDisconnect):
-        with cliente.websocket_connect(f"/ws/orgs/los-aromos?token={caro}") as w:
+        with cliente.websocket_connect("/ws/orgs/los-aromos", headers=h(caro)) as w:
             w.receive_json()
     with pytest.raises(WebSocketDisconnect):
-        with cliente.websocket_connect("/ws/orgs/los-aromos?token=basura") as w:
+        with cliente.websocket_connect("/ws/orgs/los-aromos", headers=h("basura")) as w:
             w.receive_json()
 
 

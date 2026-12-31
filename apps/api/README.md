@@ -87,9 +87,12 @@ por el pooler. `WS_MAX_S` cierra cada WebSocket con código 4000 antes del lími
 | `DATABASE_URL` | SQLite en `var/vesta.db` | `postgres://` y `postgresql://` se convierten a `postgresql+psycopg://` |
 | `DATABASE_URL_UNPOOLED` | — | Si existe, se usa en vez de `DATABASE_URL` |
 | `DEMO_MODE` | `true` | Simulador, atajo `/entrar` y usuarios demo |
-| `JWT_SECRET` | valor de demo | Cámbialo fuera de tu máquina |
+| `JWT_SECRET` | se genera solo en la demo | Firma de las sesiones. Con `DEMO_MODE=false` es obligatorio y de 32+ caracteres |
+| `INGEST_KEY` | — | Clave que `/ingest` exige en `X-Vesta-Key`. Obligatoria para recibir relojes con `DEMO_MODE=false` |
+| `CORS_ORIGINS` | `http://localhost:3000` | Orígenes que pueden modificar datos además del propio |
+| `PBKDF2_ITERACIONES` | `600000` | Costo de cada contraseña; las antiguas se actualizan al entrar |
 | `SIM_URL` | `http://127.0.0.1:8100` | Proceso simulador (si `SIM_EN_PROCESO=false`) |
-| `INICIAR_TCP`, `TCP_PORT` | `true`, `7700` | Servidor TCP de `generic_4g` |
+| `INICIAR_TCP`, `TCP_HOST`, `TCP_PORT` | `true`, `127.0.0.1`, `7700` | Servidor TCP de `generic_4g` |
 | `INICIAR_VIGILANTE` | `true` | Reglas temporales y escalamiento |
 | `COORDINAR_INSTANCIAS` | `false` | Ver arriba |
 | `SIM_EN_PROCESO` | `false` | Generador base dentro de la API |

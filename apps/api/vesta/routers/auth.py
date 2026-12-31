@@ -1,21 +1,40 @@
 from __future__ import annotations
 
+import asyncio
+import contextlib
+import logging
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..core.auth import Ctx, crear_token, usuario_actual, verificar_password
+from ..core.auth import (
+    Ctx,
+    cargar_ctx,
+    cerrar_sesion,
+    comprobar_password,
+    crear_token,
+    hash_antiguo,
+    hash_password,
+    leer_token,
+    poner_cookie,
+    quitar_cookie,
+    token_de,
+    usuario_actual,
+)
 from ..core.config import settings
 from ..core.db import get_session
+from ..core.intentos import intentos
 from ..core.permisos import puede
+from ..core.seguridad import ip_cliente
 from ..domain.catalogo import ROL_VINCULADO
 from ..domain.models import Membresia, Notificacion, Organizacion, Usuario, VinculoFamiliar
 from ..domain.schemas import LoginIn
 from ..live.estado import vivo
 
 router = APIRouter(prefix="/api", tags=["auth"])
+log = logging.getLogger("vesta.auth")
 
 
 async def _me(ctx: Ctx) -> dict:
@@ -45,14 +64,29 @@ async def _me(ctx: Ctx) -> dict:
 
 
 @router.post("/auth/demo-login")
-async def login(body: LoginIn, s: AsyncSession = Depends(get_session)) -> dict:
-    u = (await s.execute(select(Usuario).where(Usuario.email == body.email.strip().lower()))).scalar_one_or_none()
-    if u is None or not verificar_password(body.password, u.password_hash):
+async def login(body: LoginIn, request: Request, response: Response, s: AsyncSession = Depends(get_session)) -> dict:
+    email, ip = body.email.lower(), ip_cliente(request)
+    t = intentos.reservar(email, ip)
+    u = (await s.execute(select(Usuario).where(Usuario.email == email))).scalar_one_or_none()
+    if not await comprobar_password(body.password, u.password_hash if u else None) or u is None:
+        log.warning("acceso fallido desde %s", ip)  # sin el correo: a veces la gente escribe ahí la contraseña
         raise HTTPException(401, "El correo o la contraseña no coinciden. Revísalos e inténtalo de nuevo.")
-    from ..core.auth import cargar_ctx
+    intentos.acierto(email, ip, t)
+    if hash_antiguo(u.password_hash):
+        u.password_hash = await asyncio.to_thread(hash_password, body.password)
+        await s.commit()
+    token = crear_token(u.id)
+    poner_cookie(response, request, token)
+    return {"token": token, "usuario": await _me(await cargar_ctx(s, u.id))}
 
-    ctx = await cargar_ctx(s, u.id)
-    return {"token": crear_token(u.id), "usuario": await _me(ctx)}
+
+@router.post("/auth/salir")
+async def salir(request: Request, response: Response, s: AsyncSession = Depends(get_session)) -> dict:
+    if token := token_de(request):
+        with contextlib.suppress(HTTPException):  # una sesión vencida ya está cerrada
+            await cerrar_sesion(s, leer_token(token))
+    quitar_cookie(response, request)
+    return {"ok": True}
 
 
 @router.get("/me")

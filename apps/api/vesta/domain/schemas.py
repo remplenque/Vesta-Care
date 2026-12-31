@@ -76,8 +76,8 @@ class ResultadoIngesta(BaseModel):
 
 
 class LoginIn(BaseModel):
-    email: str
-    password: str
+    email: texto(160)
+    password: Annotated[str, StringConstraints(max_length=200)]
 
 
 class ResolverIn(BaseModel):
@@ -85,21 +85,27 @@ class ResolverIn(BaseModel):
     nota: texto(500, 3)
 
 
+class RepresentanteIn(BaseModel):
+    nombre: texto(120) = ""
+    parentesco: texto(60) | None = None
+    respaldo_doc: texto(200) | None = None
+
+
 class ConsentimientoIn(BaseModel):
     otorgado_por: Literal["persona", "representante"]
-    representante: dict[str, str] | None = None
-    alcances: list[Literal["vitales", "ubicacion", "alertas", "actividad", "compartir_familia"]]
+    representante: RepresentanteIn | None = None
+    alcances: Annotated[list[Literal["vitales", "ubicacion", "alertas", "actividad", "compartir_familia"]], Field(max_length=5)]
     motivo: texto(200) | None = None
 
 
 class TrasladoIn(BaseModel):
-    org_destino: str
+    org_destino: texto(80)
     nota: texto(500) | None = None
 
 
 class AceptarTrasladoIn(BaseModel):
-    habitacion_id: str | None = None
-    cama: str | None = None
+    habitacion_id: texto(16) | None = None
+    cama: texto(4) | None = None
     reconfirmar_consentimiento: bool = True
 
 

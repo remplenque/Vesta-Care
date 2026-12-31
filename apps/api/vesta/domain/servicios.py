@@ -29,13 +29,6 @@ from .models import (
 VERSION_TEXTO = "v2026.1"
 
 
-async def ultimo_representante(s: AsyncSession, pid: uuid.UUID) -> dict | None:
-    """Quién representa a la persona según la última versión, aunque esté revocada (para poder volver a otorgar)."""
-    c = (await s.execute(select(Consentimiento).where(Consentimiento.persona_id == pid)
-                         .order_by(Consentimiento.version.desc()).limit(1))).scalar_one_or_none()
-    return c.representante if c else None
-
-
 async def consentimiento_vigente(s: AsyncSession, pid: uuid.UUID) -> Consentimiento | None:
     q = select(Consentimiento).where(Consentimiento.persona_id == pid, Consentimiento.reemplazado_en.is_(None),
                                      Consentimiento.revocado_en.is_(None))

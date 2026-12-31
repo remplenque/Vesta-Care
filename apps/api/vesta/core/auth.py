@@ -1,7 +1,8 @@
-"""Autenticación demo (JWT) y contexto del usuario con sus roles. No es autenticación productiva."""
+"""Sesión (JWT firmado, en una cookie que el JavaScript no puede leer) y contexto del usuario con sus roles."""
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -12,23 +13,27 @@ from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 
 import jwt
-from fastapi import Depends, HTTPException, Query, status
+from fastapi import Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.requests import HTTPConnection
 
 from ..domain.catalogo import ROL_VINCULADO
-from ..domain.models import Membresia, Organizacion, PersonaMayor, Usuario, VinculoFamiliar
-from .config import settings
+from ..domain.models import Membresia, Organizacion, PersonaMayor, SesionCerrada, Usuario, VinculoFamiliar
+from .config import secreto_jwt, settings
 from .db import get_session
+from .seguridad import es_https
 
-_ITER = 60_000
+COOKIE = "vesta_sesion"
+_ITER_ANTIGUO = 60_000  # hashes de antes de D-067, que no guardaban su costo
 
 
 def hash_password(pw: str, salt: bytes | None = None) -> str:
     salt = salt or os.urandom(12)
-    dk = hashlib.pbkdf2_hmac("sha256", pw.encode(), salt, _ITER)
-    return f"pbkdf2${base64.b64encode(salt).decode()}${base64.b64encode(dk).decode()}"
+    n = settings().pbkdf2_iteraciones
+    dk = hashlib.pbkdf2_hmac("sha256", pw.encode(), salt, n)
+    return f"pbkdf2${n}${base64.b64encode(salt).decode()}${base64.b64encode(dk).decode()}"
 
 
 @lru_cache(maxsize=8)
@@ -37,26 +42,78 @@ def hash_demo(pw: str) -> str:
     return hash_password(pw)
 
 
-def verificar_password(pw: str, guardado: str) -> bool:
+def _partes(guardado: str) -> tuple[int, bytes, bytes] | None:
     try:
-        _, salt_b64, dk_b64 = guardado.split("$")
+        alg, *resto = guardado.split("$")
+        n, salt, dk = resto if len(resto) == 3 else (_ITER_ANTIGUO, *resto)
+        return (int(n), base64.b64decode(salt), base64.b64decode(dk)) if alg == "pbkdf2" else None
     except ValueError:
+        return None
+
+
+def verificar_password(pw: str, guardado: str) -> bool:
+    if (partes := _partes(guardado)) is None:
         return False
-    dk = hashlib.pbkdf2_hmac("sha256", pw.encode(), base64.b64decode(salt_b64), _ITER)
-    return hmac.compare_digest(dk, base64.b64decode(dk_b64))
+    n, salt, dk = partes
+    return hmac.compare_digest(hashlib.pbkdf2_hmac("sha256", pw.encode(), salt, n), dk)
+
+
+async def comprobar_password(pw: str, guardado: str | None) -> bool:
+    """Revisa la clave en otro hilo (el cálculo no puede congelar el estado en vivo).
+
+    Si la cuenta no existe igual se calcula un hash: la respuesta tarda lo mismo y no delata qué correos tienen cuenta.
+    """
+    ok = await asyncio.to_thread(verificar_password, pw, guardado or hash_demo("cuenta-que-no-existe"))
+    return ok and guardado is not None
+
+
+def hash_antiguo(guardado: str) -> bool:
+    return (p := _partes(guardado)) is None or p[0] < settings().pbkdf2_iteraciones
+
+
+@dataclass(frozen=True)
+class Credencial:
+    usuario_id: uuid.UUID
+    jti: str
+    vence: datetime
 
 
 def crear_token(usuario_id: uuid.UUID) -> str:
-    exp = datetime.now(UTC) + timedelta(hours=settings().jwt_horas)
-    return jwt.encode({"sub": str(usuario_id), "exp": exp}, settings().jwt_secret, algorithm="HS256")
+    t = datetime.now(UTC)
+    return jwt.encode({"sub": str(usuario_id), "iat": t, "exp": t + timedelta(hours=settings().jwt_horas), "jti": uuid.uuid4().hex},
+                      secreto_jwt(), algorithm="HS256")
 
 
-def leer_token(token: str) -> uuid.UUID:
+def leer_token(token: str) -> Credencial:
     try:
-        datos = jwt.decode(token, settings().jwt_secret, algorithms=["HS256"])
-        return uuid.UUID(datos["sub"])
+        d = jwt.decode(token, secreto_jwt(), algorithms=["HS256"], options={"require": ["exp", "sub", "jti"]})
+        return Credencial(uuid.UUID(d["sub"]), str(d["jti"]), datetime.fromtimestamp(d["exp"], UTC))
     except (jwt.PyJWTError, KeyError, ValueError) as e:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Tu sesión terminó. Vuelve a entrar.") from e
+
+
+def token_de(c: HTTPConnection) -> str | None:
+    """`Authorization: Bearer` (scripts y pruebas) o la cookie de la web. Nunca en la URL: quedaría en los registros."""
+    esquema, _, valor = c.headers.get("authorization", "").partition(" ")
+    if esquema.lower() == "bearer" and valor:
+        return valor.strip()
+    return c.cookies.get(COOKIE)
+
+
+def poner_cookie(r: Response, req: Request, token: str) -> None:
+    r.set_cookie(COOKIE, token, max_age=settings().jwt_horas * 3600, path="/", httponly=True, samesite="strict", secure=es_https(req))
+
+
+def quitar_cookie(r: Response, req: Request) -> None:
+    r.delete_cookie(COOKIE, path="/", httponly=True, samesite="strict", secure=es_https(req))
+
+
+async def cerrar_sesion(s: AsyncSession, cred: Credencial) -> None:
+    """Salir invalida la sesión en el servidor: una copia de la cookie deja de servir."""
+    await s.execute(delete(SesionCerrada).where(SesionCerrada.vence_en < datetime.now(UTC)))
+    if await s.get(SesionCerrada, cred.jti) is None:
+        s.add(SesionCerrada(jti=cred.jti, vence_en=cred.vence))
+    await s.commit()
 
 
 @dataclass
@@ -114,20 +171,23 @@ async def cargar_ctx(session: AsyncSession, usuario_id: uuid.UUID) -> Ctx:
     return ctx
 
 
-_bearer = HTTPBearer(auto_error=False)
-
-
-async def usuario_actual(
-    cred: HTTPAuthorizationCredentials | None = Depends(_bearer),
-    session: AsyncSession = Depends(get_session),
-) -> Ctx:
-    if cred is None:
+async def abrir_sesion(session: AsyncSession, c: HTTPConnection) -> tuple[Ctx, Credencial]:
+    """Quién hace la petición, o 401. La usan las rutas HTTP y el WebSocket."""
+    token = token_de(c)
+    if not token:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Entra con tu cuenta para continuar.")
-    return await cargar_ctx(session, leer_token(cred.credentials))
+    cred = leer_token(token)
+    if await session.get(SesionCerrada, cred.jti) is not None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Tu sesión terminó. Vuelve a entrar.")
+    return await cargar_ctx(session, cred.usuario_id), cred
 
 
-async def usuario_ws(token: str = Query(...), session: AsyncSession = Depends(get_session)) -> Ctx:
-    return await cargar_ctx(session, leer_token(token))
+_bearer = HTTPBearer(auto_error=False)  # solo para que /docs ofrezca el botón de autorizar
+
+
+async def usuario_actual(request: Request, _: HTTPAuthorizationCredentials | None = Depends(_bearer),
+                         session: AsyncSession = Depends(get_session)) -> Ctx:
+    return (await abrir_sesion(session, request))[0]
 
 
 async def resolver_org(session: AsyncSession, org: str) -> Organizacion:

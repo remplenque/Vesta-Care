@@ -14,14 +14,27 @@ from ..adapters.generic_4g import construir_trama, extraer_tramas
 from .pipeline import ingerir
 
 log = logging.getLogger("vesta.tcp")
+SILENCIO_S = 20 * 60  # estos relojes mandan un LK cada pocos minutos
+MAX_CONEXIONES = 1000
+_abiertas = 0
 
 
 async def atender(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+    global _abiertas
+    if _abiertas >= MAX_CONEXIONES:
+        writer.close()
+        return
+    _abiertas += 1
     buf = b""
+    imei: str | None = None
     try:
-        while data := await reader.read(4096):
+        while data := await asyncio.wait_for(reader.read(4096), SILENCIO_S):
             tramas, buf = extraer_tramas(buf + data)
             for t in tramas:
+                imei = imei or t.imei
+                if t.imei != imei:  # una conexión es un reloj: no puede hablar por otro
+                    log.warning("trama con otro IMEI en la misma conexión: se corta")
+                    return
                 try:
                     await ingerir("generic_4g", t.texto.encode())
                 except AdaptadorError as e:
@@ -33,9 +46,10 @@ async def atender(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) ->
                 if t.contenido.split(",", 1)[0] == "LK":
                     writer.write(construir_trama(t.imei, "LK").encode())
             await writer.drain()
-    except (ConnectionError, asyncio.IncompleteReadError):
+    except (ConnectionError, asyncio.IncompleteReadError, TimeoutError):
         pass
     finally:
+        _abiertas -= 1
         writer.close()
 
 

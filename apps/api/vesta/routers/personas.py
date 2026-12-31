@@ -96,7 +96,7 @@ async def persona(pid: uuid.UUID, ctx: Ctx = Depends(usuario_actual), s: AsyncSe
     org = vivo.orgs[p.org_id]
     permisos = puede(rol)
     if rol == ROL_VINCULADO:
-        permisos["gestionar_consentimiento"] = es_representante(ctx, vig.representante if vig else None)
+        permisos["gestionar_consentimiento"] = vig is not None and es_representante(ctx, pid)
     return {**d, "rol": rol, "puede": permisos, "historial_organizaciones": hist,
             "consentimiento": _consent_dict(vig) if vig else None, "vinculos": vinculos, "alertas_recientes": recientes,
             "fuente_info": FUENTE_INFO.get(p.fuente or ""), "capacidades": CAPACIDADES.get(p.fuente or "", {}),
@@ -311,7 +311,7 @@ async def _puede_consentir(ctx: Ctx, s: AsyncSession, pid: uuid.UUID) -> bool:
     p = persona_viva(pid)
     if ctx.roles.get(p.org_id) in GESTIONA_CONSENTIMIENTO:
         return True
-    return pid in ctx.vinculos and es_representante(ctx, await servicios.ultimo_representante(s, pid))
+    return pid in ctx.vinculos and es_representante(ctx, pid)
 
 
 async def _exigir_consentir(ctx: Ctx, s: AsyncSession, pid: uuid.UUID) -> None:
@@ -325,7 +325,7 @@ async def nuevo_consentimiento(pid: uuid.UUID, body: ConsentimientoIn, ctx: Ctx 
                                s: AsyncSession = Depends(get_session)) -> dict:
     await _exigir_consentir(ctx, s, pid)
     async with candado:
-        c = await servicios.nueva_version(s, pid, body.otorgado_por, list(body.alcances), body.representante,
+        c = await servicios.nueva_version(s, pid, body.otorgado_por, list(body.alcances), body.representante.model_dump(exclude_none=True) if body.representante else None,
                                           str(ctx.usuario_id), ctx.nombre, body.motivo)
         await s.commit()
     await vivo.emitir_pendientes()
@@ -471,6 +471,9 @@ def _error_medidas(z: dict) -> str | None:
     return None
 
 
+MAX_PLANO = {"pisos": 20, "zonas": 400, "beacons": 1000, "exterior": 100}
+
+
 def validar_plano(pl: Any) -> list[str]:
     """Todo lo que leen el gemelo y las reglas tiene que venir con la forma esperada."""
     if not isinstance(pl, dict):
@@ -478,6 +481,8 @@ def validar_plano(pl: Any) -> list[str]:
     listas = {k: _lista_de_objetos(pl, k) for k in ("pisos", "zonas", "beacons", "exterior")}
     if malas := [k for k, v in listas.items() if v is None]:
         return [f"El plano trae {k} con un formato que no reconocemos" for k in malas]
+    if grandes := [k for k, v in listas.items() if len(v or []) > MAX_PLANO[k]]:
+        return [f"El plano admite hasta {MAX_PLANO[k]} {k}" for k in grandes]
     errores = []
     pisos = {p["id"] for p in listas["pisos"] or [] if isinstance(p.get("id"), str)}
     if not pisos:
@@ -486,11 +491,15 @@ def validar_plano(pl: Any) -> list[str]:
     for z in listas["zonas"] or []:
         zid = z.get("id")
         if not isinstance(zid, str) or not zid or zid in ids:
-            errores.append(f"Zona sin id o repetida: {zid!r}")
+            errores.append(f"Zona sin id o repetida: {zid!r}"[:120])
             continue
         ids.add(zid)
-        if not isinstance(z.get("nombre"), str):
+        if len(zid) > 16:  # largo de la columna donde se guarda la pieza de cada residente
+            errores.append(f"{zid[:16]}…: el id es demasiado largo")
+        if not isinstance(z.get("nombre"), str) or not z["nombre"].strip():
             errores.append(f"{zid}: falta el nombre")
+        elif len(z["nombre"]) > 60:
+            errores.append(f"{zid}: el nombre puede tener hasta 60 letras")
         if not isinstance(z.get("tipo"), str) or z["tipo"] not in _TIPOS_ZONA:
             errores.append(f"{zid}: tipo inválido {z.get('tipo')!r}")
         if not isinstance(z.get("piso"), str) or z["piso"] not in pisos:
@@ -537,18 +546,26 @@ async def put_plano(sid: uuid.UUID, body: dict, ctx: Ctx = Depends(usuario_actua
     exigir(ctx, sitio.organizacion_id, {"director"}, "Solo la dirección puede editar el plano")
     plano_json = body.get("plano", body)
     if errores := validar_plano(plano_json):
-        raise HTTPException(422, {"errores": errores})
+        raise HTTPException(422, {"errores": errores[:20]})
+    # Revisar la versión y guardar van juntos: dos personas guardando a la vez pasarían ambas la revisión.
+    async with candado:
+        res = await _guardar_plano(s, sitio, plano_json, body.get("base"), ctx)
+    await vivo.emitir_pendientes()
+    return res
+
+
+async def _guardar_plano(s: AsyncSession, sitio: Sitio, plano_json: dict, base: Any, ctx: Ctx) -> dict:
     if sitio.organizacion_id in vivo.orgs and (errores := residentes_sin_pieza(sitio.organizacion_id, plano_json)):
         raise HTTPException(409, {"errores": errores})
-    plano = (await s.execute(select(Plano).where(Plano.sitio_id == sid))).scalar_one_or_none()
+    plano = (await s.execute(select(Plano).where(Plano.sitio_id == sitio.id).execution_options(populate_existing=True))).scalar_one_or_none()
     # `base`: versión de la que partió quien edita. Si ya no es la vigente, otra persona guardó entremedio y pisarla
     # borraría su trabajo sin que nadie se entere.
     actual = (plano.json.get("version") if plano else None) or 0
-    if body.get("base") is not None and plano is not None and body["base"] != (actual or 1):
+    if base is not None and plano is not None and base != (actual or 1):
         raise HTTPException(409, "Otra persona guardó el plano mientras lo editabas. Revisa la versión nueva antes de guardar la tuya.")
     plano_json = {**plano_json, "version": (actual if isinstance(actual, int) else 1) + 1}
     if plano is None:
-        plano = Plano(id=uuid.uuid4(), sitio_id=sid, json=plano_json, actualizado_en=ahora())
+        plano = Plano(id=uuid.uuid4(), sitio_id=sitio.id, json=plano_json, actualizado_en=ahora())
         s.add(plano)
         sitio.plano_id = plano.id
     else:
@@ -562,7 +579,6 @@ async def put_plano(sid: uuid.UUID, body: dict, ctx: Ctx = Depends(usuario_actua
         org.plano = plano_json
         org.beacons = {b["id"]: b["zona"] for b in plano_json.get("beacons", [])}
     vivo.encolar(sitio.organizacion_id, {"t": "plano", "plano": plano_json})
-    await vivo.emitir_pendientes()
     return {"ok": True, "version": plano_json["version"], "actualizado_en": iso(plano.actualizado_en)}
 
 

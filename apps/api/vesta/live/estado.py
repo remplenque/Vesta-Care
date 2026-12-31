@@ -479,12 +479,19 @@ class EstadoVivo:
             return "sin_permiso"
         return "ok"
 
-    def _representa(self, usuario_id: uuid.UUID, p: PersonaVivo) -> bool:
-        return bool(p.representante) and p.representante.strip().lower() == self.usuarios.get(usuario_id, "").strip().lower()
+    def representa(self, usuario_id: uuid.UUID, p: PersonaVivo) -> bool:
+        """El consentimiento guarda el nombre de quien representa. Si dos familiares vinculados se llaman igual no hay
+        cómo saber cuál es: ninguno decide, y lo resuelve la dirección (D-067)."""
+        if not p.representante:
+            return False
+        nombre = p.representante.strip().lower()
+        tocayos = {v.usuario_id for v in self.vinculos if v.persona_id == p.id
+                   and self.usuarios.get(v.usuario_id, "").strip().lower() == nombre}
+        return tocayos == {usuario_id}
 
     def puede_auditar(self, usuario_id: uuid.UUID, p: PersonaVivo) -> bool:
         """El familiar ve quién miró los datos si hoy se los comparten, o si representa a la persona (D-051)."""
-        return self.visible_para_vinculado(usuario_id, p) == "ok" or self._representa(usuario_id, p)
+        return self.visible_para_vinculado(usuario_id, p) == "ok" or self.representa(usuario_id, p)
 
     def persona_para(self, rol: str, usuario_id: uuid.UUID, p: PersonaVivo) -> dict[str, Any] | None:
         if rol != ROL_VINCULADO:
@@ -497,7 +504,7 @@ class EstadoVivo:
             return {"id": str(p.id), "organizacion_id": str(p.org_id), "org_slug": org.slug, "org_tipo": org.tipo,
                     "org_nombre": org.nombre, "nombres": p.nombres, "apellidos": p.apellidos, "nombre_corto": p.nombre_corto,
                     "iniciales": p.iniciales, "edad": p.edad, "bloqueo": vis, "estado": None,
-                    "es_representante": self._representa(usuario_id, p)}
+                    "es_representante": self.representa(usuario_id, p)}
         d = self.persona_dict(p)
         for k in ("zona", "lat", "lon", "precision_m", "pos_ts", "habitacion", "cama", "afuera_desde"):
             d[k] = None

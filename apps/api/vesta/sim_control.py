@@ -225,6 +225,8 @@ class ControlSim:
         acc = datos.get("accion")
         if acc in ("silenciar", "reanudar"):
             clave = str(datos.get("imei") or datos.get("device_id"))
+            if not any(c == clave for _, c in vivo.dispositivos):
+                raise ValueError("ese reloj no existe")
             (self.silenciados.add if acc == "silenciar" else self.silenciados.discard)(clave)
             await self.cambio()
             return {"ok": True}

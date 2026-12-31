@@ -11,8 +11,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, select
 
 from .coordinacion import coordinador
-from .core.config import settings
+from .core.config import secreto_jwt, settings
 from .core.db import candado_global, crear_tablas, sessionmaker
+from .core.seguridad import Seguridad
 from .core.tiempo import ahora, reloj
 from .domain.models import Organizacion
 from .ingest import tcp
@@ -27,6 +28,9 @@ log = logging.getLogger("vesta")
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     cfg = settings()
+    secreto_jwt()  # fuera de la demo, sin un secreto propio no arranca
+    if not cfg.demo_mode and not cfg.ingest_key:
+        log.warning("Falta INGEST_KEY: la ingesta por HTTP va a rechazar todo.")
     # Con varias instancias arrancando a la vez (Vercel), solo una crea las tablas y carga el seed.
     async with candado_global(CANDADO_RESET):
         await crear_tablas()
@@ -58,10 +62,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 def crear_app() -> FastAPI:
+    demo = settings().demo_mode
     app = FastAPI(title="Vesta Care API", version="0.1.0", lifespan=lifespan,
+                  docs_url="/docs" if demo else None, redoc_url=None, openapi_url="/openapi.json" if demo else None,
                   description="MVP de monitoreo de personas mayores con cualquier reloj. Datos 100 % ficticios.")
-    app.add_middleware(CORSMiddleware, allow_origins=settings().cors_origins.split(","), allow_credentials=True,
-                       allow_methods=["*"], allow_headers=["*"])
+    app.add_middleware(CORSMiddleware, allow_origins=settings().origenes, allow_credentials=True,
+                       allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["authorization", "content-type"])
+    app.add_middleware(Seguridad)
 
     @app.get("/health")
     @app.get("/api/health", include_in_schema=False)

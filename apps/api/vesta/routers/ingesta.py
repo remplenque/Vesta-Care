@@ -2,15 +2,27 @@
 
 from __future__ import annotations
 
+import hmac
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
 from ..adapters.base import AdaptadorError
+from ..core.config import settings
 from ..domain.schemas import ResultadoIngesta
 from ..ingest.pipeline import ingerir
 
-router = APIRouter(tags=["ingesta"])
+
+def _reloj_autorizado(x_vesta_key: str = Header("")) -> None:
+    """Sin esto, quien sepa un IMEI (viene impreso en el reloj) puede inventar una caída o tapar una real."""
+    cfg = settings()
+    if cfg.demo_mode and not cfg.ingest_key:
+        return
+    if not cfg.ingest_key or not hmac.compare_digest(x_vesta_key.encode(), cfg.ingest_key.encode()):
+        raise HTTPException(401, "Falta la clave de ingesta o no es la correcta")
+
+
+router = APIRouter(tags=["ingesta"], dependencies=[Depends(_reloj_autorizado)])
 
 
 @router.post("/ingest/{fuente}", response_model=ResultadoIngesta)

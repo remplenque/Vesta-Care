@@ -351,11 +351,13 @@ async def org_traslados(org: str, ctx: Ctx = Depends(usuario_actual), s: AsyncSe
     for t in filas:
         p = await s.get(PersonaMayor, t.persona_id)
         orig, dest = vivo.orgs.get(t.org_origen_id), vivo.orgs.get(t.org_destino_id)
+        # Los datos de cuidado, solo para quien la cuida hoy o tiene que decidir si la recibe (D-067).
+        cuida = p is not None and (p.organizacion_id == o.id or (t.estado == "pendiente" and t.org_destino_id == o.id))
         out.append({"id": str(t.id), "estado": t.estado, "persona_id": str(t.persona_id),
-                    "persona_nombre": f"{p.nombres} {p.apellidos}" if p else "", "edad": p.edad if p else None,
-                    "movilidad": p.movilidad if p else None, "flags": p.flags_cuidado if p else [],
+                    "persona_nombre": f"{p.nombres} {p.apellidos}" if p else "", "edad": p.edad if cuida else None,
+                    "movilidad": p.movilidad if cuida else None, "flags": p.flags_cuidado if cuida else [],
                     "origen": orig.nombre if orig else "", "destino": dest.nombre if dest else "",
-                    "iniciado_por": vivo.usuarios.get(t.iniciado_por, ""), "nota": t.nota, "creado_en": iso(t.creado_en),
+                    "iniciado_por": vivo.usuarios.get(t.iniciado_por, ""), "nota": t.nota if cuida else None, "creado_en": iso(t.creado_en),
                     "resuelto_en": iso(t.resuelto_en), "habitacion_id": t.habitacion_id, "cama": t.cama})
     return out
 

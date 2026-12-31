@@ -11,6 +11,8 @@ import pytest
 os.environ.setdefault("DEMO_MODE", "true")
 os.environ["INICIAR_VIGILANTE"] = "false"
 os.environ["INICIAR_TCP"] = "false"
+os.environ["JWT_SECRET"] = "secreto-de-pruebas-con-largo-suficiente"
+os.environ["PBKDF2_ITERACIONES"] = "1000"
 
 AHORA = datetime(2026, 12, 9, 15, 0, tzinfo=UTC)  # 12:00 en Santiago (verano, UTC-3)
 _plantilla: dict[str, object] = {}
