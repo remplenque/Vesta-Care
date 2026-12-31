@@ -45,7 +45,7 @@ def g4_al(imei: str, ts: datetime, lat: float | None, lon: float | None, alarma:
 def g4_lk(imei: str, pasos_acumulados: int | None = None, bateria: int | None = None) -> str:
     if pasos_acumulados is None and bateria is None:
         return trama(imei, "LK")
-    return trama(imei, f"LK,{pasos_acumulados or 0},0,{bateria if bateria is not None else ''}")
+    return trama(imei, f"LK,{pasos_acumulados if pasos_acumulados is not None else ''},0,{bateria if bateria is not None else ''}")
 
 
 def g4_fc(imei: str, bpm: float) -> str:

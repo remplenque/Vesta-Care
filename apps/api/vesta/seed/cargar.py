@@ -240,7 +240,9 @@ def _incidentes(ahora, datos, org_ids, persona_ids, usuarios, perf, eventos) -> 
         return eid
 
     # r06: caída 06:40, resuelta por Jessica
-    t = ultima_ocurrencia(ahora, "06:40")
+    # Un incidente ya resuelto tiene que haber terminado: sembrar a las 14:15 no puede dejar una resolución a las 14:22.
+    cerrado = ahora - timedelta(minutes=15)
+    t = ultima_ocurrencia(ahora, "06:40", antes_de=cerrado)
     lat, lon = gen.posicion_en_zona(perf["r06"], "H3", t)
     e = evento_extra("r06", "alerta", "caida", t, lat=lat, lon=lon, zona="H3")
     out.append(Alerta(
@@ -250,7 +252,7 @@ def _incidentes(ahora, datos, org_ids, persona_ids, usuarios, perf, eventos) -> 
         tipo_resolucion="atendida", nota_resolucion="Se levantó sola al baño, sin lesiones.", evento_origen_id=e, zona="H3",
     ))
     # r07: batería baja 14:10, resuelta por Daniela
-    t = ultima_ocurrencia(ahora, "14:10")
+    t = ultima_ocurrencia(ahora, "14:10", antes_de=cerrado)
     e = evento_extra("r07", "dispositivo", "bateria", t, valor=13, unidad="%", zona="H4")
     out.append(Alerta(
         persona_id=persona_ids["r07"], organizacion_id=aromos, regla="R09_BATERIA", severidad="info", estado="resuelta",
@@ -260,7 +262,7 @@ def _incidentes(ahora, datos, org_ids, persona_ids, usuarios, perf, eventos) -> 
         zona="H4", detalle={"bateria": 13},
     ))
     # f02: salió 10:42 y volvió 12:15 (mismo día, antes de ahora)
-    vuelta = ultima_ocurrencia(ahora, "12:15")
+    vuelta = ultima_ocurrencia(ahora, "12:15", antes_de=cerrado)
     salida = vuelta.astimezone(tz_local()).replace(hour=10, minute=42).astimezone(UTC)
     p = perf["f02"]
     fuera_lat, fuera_lon = geo.offset_a_latlon(p.sitio_lat, p.sitio_lon, 180, 240)

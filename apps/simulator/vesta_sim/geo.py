@@ -51,9 +51,15 @@ def dentro_geocerca(geocerca: dict[str, Any], lat0: float, lon0: float, lat: flo
     return distancia_m(lat0, lon0, lat, lon) <= float(geocerca.get("radio_m", 50))
 
 
+def piso_base(plano: dict[str, Any]) -> str:
+    """El primer piso del plano: el del terreno. También con un plano sin pisos (a medio armar)."""
+    return next((p["id"] for p in plano.get("pisos") or []), "P1")
+
+
 def centro_plano(plano: dict[str, Any]) -> tuple[float, float]:
-    rects = [z for z in plano.get("zonas", []) if z.get("piso", "P1") == plano.get("pisos", [{"id": "P1"}])[0]["id"]]
-    rects += list(plano.get("exterior", []))
+    base = piso_base(plano)
+    rects = [z for z in plano.get("zonas") or [] if z.get("piso", "P1") == base]
+    rects += list(plano.get("exterior") or [])
     if not rects:
         return 0.0, 0.0
     x0 = min(r["x"] for r in rects)
@@ -76,9 +82,11 @@ def latlon_a_plano(lat0: float, lon0: float, plano: dict[str, Any], lat: float, 
 
 def zona_en_punto(plano: dict[str, Any], x: float, y: float, piso: str | None = None) -> str | None:
     """Zona (o exterior) que contiene el punto. Si hay varias, gana la más pequeña."""
-    piso = piso or plano.get("pisos", [{"id": "P1"}])[0]["id"]
-    candidatas = [z for z in plano.get("zonas", []) if z.get("piso", "P1") == piso]
-    candidatas += [{**e, "tipo": "patio"} for e in plano.get("exterior", [])]
+    base = piso_base(plano)
+    piso = piso or base
+    candidatas = [z for z in plano.get("zonas") or [] if z.get("piso", "P1") == piso]
+    if piso == base:  # el patio está en el suelo, no a la altura del segundo piso
+        candidatas += [{**e, "tipo": "patio"} for e in plano.get("exterior") or []]
     dentro = [z for z in candidatas if z["x"] <= x <= z["x"] + z["w"] and z["y"] <= y <= z["y"] + z["h"]]
     if not dentro:
         return None

@@ -44,6 +44,7 @@ class Red:
         self.tcp_host, self.tcp_port = tcp_host, tcp_port
         self.http = httpx.AsyncClient(timeout=10)
         self.tcp: dict[str, tuple[asyncio.StreamReader, asyncio.StreamWriter]] = {}
+        self.lectores: set[asyncio.Task] = set()  # sin una referencia, el recolector puede botar la tarea a medio leer
         self.enviados: dict[str, int] = {}
         self.errores = 0
 
@@ -69,7 +70,9 @@ class Red:
             else:
                 r = await self.http.post(f"{self.api}/ingest/{fuente}", json=payload)
                 if r.status_code >= 400:
+                    self.errores += 1
                     log.warning("ingesta %s → %s %s", fuente, r.status_code, r.text[:200])
+                    return
             self.enviados[fuente] = self.enviados.get(fuente, 0) + 1
         except (httpx.HTTPError, OSError) as e:
             self.errores += 1
@@ -82,15 +85,24 @@ class Red:
             if con is None:
                 con = await asyncio.open_connection(self.tcp_host, self.tcp_port)
                 self.tcp[imei] = con
-                asyncio.create_task(self._drenar(imei, con[0]))
+                tarea = asyncio.create_task(self._drenar(imei, con[0]))
+                self.lectores.add(tarea)
+                tarea.add_done_callback(self.lectores.discard)
             try:
                 con[1].write(trama)
                 await con[1].drain()
                 return
             except (ConnectionError, OSError):
-                self.tcp.pop(imei, None)
+                self._soltar(imei, con[0])
                 if intento:
                     raise
+
+    def _soltar(self, imei: str, reader: asyncio.StreamReader) -> None:
+        """Cierra una conexión caída, solo si sigue siendo la vigente: el reloj pudo haber abierto otra entremedio."""
+        con = self.tcp.get(imei)
+        if con is not None and con[0] is reader:
+            del self.tcp[imei]
+            con[1].close()
 
     async def _drenar(self, imei: str, reader: asyncio.StreamReader) -> None:
         """Lee las respuestas del servidor (LK) para que el búfer no se llene."""
@@ -99,9 +111,14 @@ class Red:
                 pass
         except (ConnectionError, OSError):
             pass
-        self.tcp.pop(imei, None)
+        self._soltar(imei, reader)
 
     async def accion_api(self, datos: dict[str, Any]) -> None:
-        r = await self.http.post(f"{self.api}/sim/acciones", json=datos)
+        try:
+            r = await self.http.post(f"{self.api}/sim/acciones", json=datos)
+        except httpx.HTTPError as e:  # sin red se pierde esta acción, no el resto del escenario
+            self.errores += 1
+            log.warning("no se pudo hacer %s: %s", datos.get("accion"), e)
+            return
         if r.status_code >= 400:
             log.warning("acción %s → %s", datos.get("accion"), r.text[:200])

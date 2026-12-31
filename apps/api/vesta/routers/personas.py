@@ -449,6 +449,8 @@ async def get_plano(sid: uuid.UUID, ctx: Ctx = Depends(usuario_actual), s: Async
             "actualizado_en": iso(plano.actualizado_en) if plano else None}
 
 
+# El gemelo dibuja el terreno entero en cada pantalla del turno: una medida absurda lo dejaría pegado para todos.
+_MAX_LADO_M, _MAX_COORD_M = 200, 500
 _TIPOS_ZONA = {"habitacion", "comedor", "estar", "enfermeria", "banos", "pasillo", "hall", "patio"}
 
 
@@ -457,11 +459,23 @@ def _lista_de_objetos(pl: dict, clave: str) -> list[dict] | None:
     return v if isinstance(v, list) and all(isinstance(x, dict) for x in v) else None
 
 
+def _error_medidas(z: dict) -> str | None:
+    medidas = [z.get(k) for k in ("x", "y", "w", "h")]
+    if not all(isinstance(m, int | float) and not isinstance(m, bool) and math.isfinite(m) for m in medidas):
+        return "faltan medidas"
+    x, y, w, h = medidas
+    if w < 1 or h < 1:
+        return "mide menos de 1 m"
+    if max(w, h) > _MAX_LADO_M or max(abs(x), abs(y)) > _MAX_COORD_M:
+        return f"es demasiado grande o está demasiado lejos (máximo {_MAX_LADO_M} m por lado)"
+    return None
+
+
 def validar_plano(pl: Any) -> list[str]:
     """Todo lo que leen el gemelo y las reglas tiene que venir con la forma esperada."""
     if not isinstance(pl, dict):
         return ["El plano no tiene el formato esperado"]
-    listas = {k: _lista_de_objetos(pl, k) for k in ("pisos", "zonas", "beacons")}
+    listas = {k: _lista_de_objetos(pl, k) for k in ("pisos", "zonas", "beacons", "exterior")}
     if malas := [k for k, v in listas.items() if v is None]:
         return [f"El plano trae {k} con un formato que no reconocemos" for k in malas]
     errores = []
@@ -481,14 +495,19 @@ def validar_plano(pl: Any) -> list[str]:
             errores.append(f"{zid}: tipo inválido {z.get('tipo')!r}")
         if not isinstance(z.get("piso"), str) or z["piso"] not in pisos:
             errores.append(f"{zid}: piso desconocido")
-        medidas = [z.get(k) for k in ("x", "y", "w", "h")]
-        if not all(isinstance(m, int | float) and math.isfinite(m) for m in medidas):
-            errores.append(f"{zid}: faltan medidas")
-        elif z["w"] < 1 or z["h"] < 1:
-            errores.append(f"{zid}: mide menos de 1 m")
+        if malo := _error_medidas(z):
+            errores.append(f"{zid}: {malo}")
         camas = z.get("camas") or []
         if not isinstance(camas, list) or not all(isinstance(c, str) for c in camas):
             errores.append(f"{zid}: camas con un formato que no reconocemos")
+    for e in listas["exterior"] or []:
+        eid = e.get("id")
+        if not isinstance(eid, str) or not eid or eid in ids or not isinstance(e.get("nombre"), str):
+            errores.append(f"Exterior sin id, sin nombre o repetido: {eid!r}")
+            continue
+        ids.add(eid)
+        if malo := _error_medidas(e):
+            errores.append(f"{eid}: {malo}")
     if any(not isinstance(b.get("id"), str) or not isinstance(b.get("zona"), str) for b in listas["beacons"] or []):
         errores.append("Hay un beacon sin id o sin zona")
     elif perdidos := [b["id"] for b in listas["beacons"] or [] if b["zona"] not in ids]:
@@ -522,6 +541,12 @@ async def put_plano(sid: uuid.UUID, body: dict, ctx: Ctx = Depends(usuario_actua
     if sitio.organizacion_id in vivo.orgs and (errores := residentes_sin_pieza(sitio.organizacion_id, plano_json)):
         raise HTTPException(409, {"errores": errores})
     plano = (await s.execute(select(Plano).where(Plano.sitio_id == sid))).scalar_one_or_none()
+    # `base`: versión de la que partió quien edita. Si ya no es la vigente, otra persona guardó entremedio y pisarla
+    # borraría su trabajo sin que nadie se entere.
+    actual = (plano.json.get("version") if plano else None) or 0
+    if body.get("base") is not None and plano is not None and body["base"] != (actual or 1):
+        raise HTTPException(409, "Otra persona guardó el plano mientras lo editabas. Revisa la versión nueva antes de guardar la tuya.")
+    plano_json = {**plano_json, "version": (actual if isinstance(actual, int) else 1) + 1}
     if plano is None:
         plano = Plano(id=uuid.uuid4(), sitio_id=sid, json=plano_json, actualizado_en=ahora())
         s.add(plano)
@@ -538,7 +563,7 @@ async def put_plano(sid: uuid.UUID, body: dict, ctx: Ctx = Depends(usuario_actua
         org.beacons = {b["id"]: b["zona"] for b in plano_json.get("beacons", [])}
     vivo.encolar(sitio.organizacion_id, {"t": "plano", "plano": plano_json})
     await vivo.emitir_pendientes()
-    return {"ok": True, "actualizado_en": iso(plano.actualizado_en)}
+    return {"ok": True, "version": plano_json["version"], "actualizado_en": iso(plano.actualizado_en)}
 
 
 @router.post("/dispositivos")

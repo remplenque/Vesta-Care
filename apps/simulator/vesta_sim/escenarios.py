@@ -148,11 +148,11 @@ def construir(paso: dict[str, Any], ahora: datetime, sitio: Sitio) -> tuple[str,
 
 async def esperar_hasta(tr: Transporte, destino: datetime, cancelado: asyncio.Event | None = None) -> bool:
     """Espera (en tiempo real) a que la hora virtual llegue a `destino`. Respeta pausas y cambios de velocidad."""
-    while tr.ahora() < destino:
-        if cancelado is not None and cancelado.is_set():
-            return False
+    while not (cancelado is not None and cancelado.is_set()):
+        if tr.ahora() >= destino:
+            return True
         await asyncio.sleep(0.05)
-    return True
+    return False
 
 
 async def ejecutar(esc: Escenario, tr: Transporte, sitios: dict[str, Sitio], inicio: datetime | None = None,
@@ -164,23 +164,29 @@ async def ejecutar(esc: Escenario, tr: Transporte, sitios: dict[str, Sitio], ini
     inicio = inicio or tr.ahora()
     pasos = sorted(enumerate(esc.pasos), key=lambda x: (offset_s(x[1].get("t", 0)), x[0]))
     silenciados: list[dict[str, Any]] = []
-    for n, (i, paso) in enumerate(pasos):
-        if n < omitir:
-            if paso.get("accion") == "silenciar":
-                silenciados.append(paso)
-            continue
-        if not await esperar_hasta(tr, inicio + timedelta(seconds=offset_s(paso.get("t", 0))), cancelado):
-            break
-        if "accion" in paso:
-            await tr.accion(paso)
-            if paso["accion"] == "silenciar":
-                silenciados.append(paso)
-        else:
-            clave = str(paso.get("imei") or paso.get("device_id"))
-            fuente, payload = construir(paso, tr.ahora(), sitios[clave])
-            await tr.enviar(fuente, payload)
-        if al_paso:
-            al_paso(i, paso)
+    try:
+        for n, (i, paso) in enumerate(pasos):
+            if n < omitir:
+                if paso.get("accion") == "silenciar":
+                    silenciados.append(paso)
+                continue
+            if not await esperar_hasta(tr, inicio + timedelta(seconds=offset_s(paso.get("t", 0))), cancelado):
+                break
+            if "accion" in paso:
+                await tr.accion(paso)
+                if paso["accion"] == "silenciar":
+                    silenciados.append(paso)
+            else:
+                clave = str(paso.get("imei") or paso.get("device_id"))
+                fuente, payload = construir(paso, tr.ahora(), sitios[clave])
+                await tr.enviar(fuente, payload)
+            if al_paso:
+                al_paso(i, paso)
+    except Exception:
+        # Un paso roto no puede dejar relojes callados: aparecerían "sin datos" para siempre.
+        for s in silenciados:
+            await tr.accion({**s, "accion": "reanudar"})
+        raise
     if await esperar_hasta(tr, inicio + timedelta(seconds=esc.duracion_s), cancelado):
         for s in silenciados:
             await tr.accion({**s, "accion": "reanudar"})

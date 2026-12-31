@@ -64,3 +64,17 @@ async def test_seed_historial_e_incidentes(sembrada):
         suenos = (await s.execute(select(Evento.valor).where(Evento.persona_id == uid("persona", "f01"),
                                                              Evento.subtipo == "sueno_min").order_by(Evento.ts.desc()))).scalars().all()
         assert len(suenos) >= 1 and all(v < 300 for v in suenos[:1])
+
+
+async def test_los_incidentes_resueltos_no_terminan_en_el_futuro(db):
+    """Sembrar a las 06:41, 12:16 o 14:15 dejaba resoluciones con hora posterior a "ahora"."""
+    from datetime import datetime
+
+    from vesta.core.tiempo import tz_local
+    from vesta.seed.cargar import sembrar
+
+    ahora = datetime(2026, 12, 9, 14, 15, tzinfo=tz_local())
+    async with db.sessionmaker()() as s:
+        await sembrar(s, ahora=ahora, horas=26, grueso=False)
+        for a in (await s.execute(select(Alerta).where(Alerta.estado == "resuelta"))).scalars():
+            assert max(a.actualizada_en, a.resuelta_en) <= ahora, a.regla

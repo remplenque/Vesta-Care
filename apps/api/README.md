@@ -50,7 +50,7 @@ críticas corren en un "vigilante" cada 0,5 s reales.
 | Sesión | `POST /api/auth/demo-login`, `GET /api/me`, `GET /api/demo/usuarios` |
 | Organización | `/api/orgs/{org}/vivo`, `personas`, `alertas`, `dispositivos`, `consentimientos`, `bitacora` (y `.csv`), `traslados`, `miembros`, `auditoria`, `plan` |
 | Persona | `/api/personas/{pid}`, `eventos`, `tendencias`, `insights`, `consentimientos`, `traslado`, `vinculo` |
-| Acciones | reconocer y resolver alertas, revocar consentimientos, aceptar o rechazar traslados, invitar, editar el plano (`PUT /api/sitios/{sid}/plano`) |
+| Acciones | reconocer y resolver alertas, revocar consentimientos, aceptar o rechazar traslados, invitar, editar el plano (`PUT /api/sitios/{sid}/plano`; con `base` responde 409 si otra persona guardó antes) |
 | Ingesta | `POST /ingest/{fuente}`, TCP `:7700` |
 | Tiempo real | `WS /ws/orgs/{org}?token=` (por rol), `WS /ws/demo` (panel del simulador) |
 | Demo | `/sim/estado`, `/sim/velocidad`, `/sim/pausar`, `/sim/escenarios/{id}/iniciar`, `/sim/escenarios/detener`, `/sim/reset`, `/sim/log` |

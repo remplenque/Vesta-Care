@@ -268,3 +268,85 @@ def test_el_bloqueo_dice_si_es_representante(cliente):  # noqa: F811
     cliente.post(f"/api/consentimientos/{vig['id']}/revocar", headers=cla)
     p = cliente.get("/api/orgs/los-aromos/vivo", headers=cla).json()["personas"][0]
     assert p["bloqueo"] == "sin_permiso" and p["es_representante"] is True
+
+
+def test_plano_avisa_si_otra_persona_guardo_antes(cliente):  # noqa: F811
+    pau = h(login(cliente, "paula@losaromos.demo")["token"])
+    snap = cliente.get("/api/orgs/los-aromos/vivo", headers=pau).json()
+    url, plano = f"/api/sitios/{snap['org']['sitio']['id']}/plano", snap["plano"]
+    base = plano.get("version") or 1
+    uno = cliente.put(url, headers=pau, json={"plano": plano, "base": base})
+    assert uno.status_code == 200 and uno.json()["version"] == base + 1
+    tarde = cliente.put(url, headers=pau, json={"plano": plano, "base": base})
+    assert tarde.status_code == 409 and "Otra persona" in tarde.json()["detail"]
+    assert cliente.put(url, headers=pau, json={"plano": plano, "base": base + 1}).status_code == 200
+
+
+def test_plano_rechaza_medidas_absurdas_y_exterior_roto(cliente):  # noqa: F811
+    pau = h(login(cliente, "paula@losaromos.demo")["token"])
+    snap = cliente.get("/api/orgs/los-aromos/vivo", headers=pau).json()
+    url, plano = f"/api/sitios/{snap['org']['sitio']['id']}/plano", snap["plano"]
+    z, *resto = plano["zonas"]
+    patio = {"id": "patio", "nombre": "Patio", "x": 0, "y": 0, "w": 5, "h": 5}
+    for malo in (
+        {**plano, "zonas": [{**z, "w": 1e6}, *resto]},
+        {**plano, "zonas": [{**z, "x": -9999}, *resto]},
+        {**plano, "exterior": [{**patio, "h": 100000}]},
+        {**plano, "exterior": [{"id": "patio"}]},
+        {**plano, "exterior": "patio"},
+    ):
+        assert cliente.put(url, headers=pau, json={"plano": malo}).status_code == 422
+
+
+# --- simulador y datos de ejemplo
+
+
+async def test_un_paso_roto_no_deja_relojes_callados():
+    from vesta_sim.escenarios import Escenario, ejecutar
+
+    hechas = []
+
+    class Tr:
+        def ahora(self):
+            return AHORA
+
+        async def accion(self, paso):
+            hechas.append((paso["accion"], paso.get("imei")))
+
+        async def enviar(self, *_):
+            raise RuntimeError("sin red")
+
+    esc = Escenario("X", "", "eleam", "org-los-aromos", "", "", esperado=[], pasos=[
+        {"t": 0, "accion": "silenciar", "imei": R01},
+        {"t": 0, "fuente": "gcare_4g", "imei": R01, "type": "HR", "data": {"bpm": 70}},
+    ])
+    with pytest.raises(RuntimeError):
+        await ejecutar(esc, Tr(), {R01: None})
+    assert hechas == [("silenciar", R01), ("reanudar", R01)]
+
+
+async def test_un_escenario_cancelado_no_ejecuta_mas_pasos():
+    import asyncio
+
+    from vesta_sim.escenarios import esperar_hasta
+
+    class Tr:
+        def ahora(self):
+            return AHORA
+
+    corte = asyncio.Event()
+    corte.set()
+    assert not await esperar_hasta(Tr(), AHORA - MIN, corte)
+
+
+def test_bateria_sin_pasos_no_borra_los_pasos_del_dia():
+    from vesta_sim.payloads import g4_lk
+
+    assert "*LK,,0,50]" in g4_lk("8600000001", None, 50) and "*LK,0,0,]" in g4_lk("8600000001", 0, None)
+
+
+@pytest.mark.parametrize("plano", [{}, {"pisos": [], "zonas": []}, {"pisos": None, "zonas": None, "exterior": None}])
+def test_geometria_con_plano_a_medio_armar(plano):
+    from vesta_sim import geo
+
+    geo.centro_plano(plano)
