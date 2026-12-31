@@ -3,6 +3,7 @@
 // dicen qué es cada sala. De día, muros blancos; de noche, muros de vidrio con filo de luz. Spec §10.
 import { CameraControls, CameraControlsImpl, Instance, Instances } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Maximize, Minus, Plus, type LucideIcon } from "lucide-react";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type RefObject } from "react";
 import {
   Box3,
@@ -21,32 +22,22 @@ import {
   type Mesh,
   type MeshBasicMaterial,
 } from "three";
-import type { Alerta, Estado, Persona, Plano, Severidad, Zona } from "@/lib/tipos";
+import type { Estado, Persona, Plano, Severidad, Zona } from "@/lib/tipos";
 import { useTema } from "@/lib/tema";
-import { centro, limites, muros, posicionesMarcadores, GROSOR_MURO, type Limites } from "./geometria";
-import { azar, bancasPatio, muebles, parcela, sendero, vegetacion, type MaterialMueble, type Mueble, type Parcela, type Planta } from "./entorno";
-import { ESTADO_TOKEN, ZONA_TOKEN, color, numero } from "./colores";
+import { ubicar, separar, type Caja, type Punto } from "./capa";
+import { centro, encuadrar, limites, lugarDe, muros, posicionesMarcadores, GROSOR_MURO, type Limites, type V3 } from "./geometria";
+import { azar, bancasPatio, entrada, muebles, parcela, sendero, vegetacion, type MaterialMueble, type Mueble, type Parcela, type Planta } from "./entorno";
+import { ESTADO_TOKEN, color, numero } from "./colores";
+import { severidadPorZona } from "./severidad";
 import { textura, type TipoTextura } from "./texturas";
+import { ZONA_TOKEN, type PropsGemelo } from "./tipos";
 import { PersonaAvatar } from "@/components/vesta/persona-avatar";
 import { cn } from "@/lib/cn";
 
-export type ModoGemelo = "2.5d" | "3d";
-
-export interface PropsGemelo {
-  plano: Plano;
-  personas: Persona[];
-  alertas: Alerta[];
-  modo: ModoGemelo;
-  /** Zona a la que viaja la cámara (clic en una alerta). */
-  foco?: string | null;
-  seleccion?: string | null;
-  onSeleccionar?: (personaId: string) => void;
-  piso?: string | null; // null = todos (solo 3D)
-  etiqueta: string;
-  className?: string;
-}
-
-const SEP_PISOS = 3.4;
+/** Altura entre pisos (m): con todos a la vista se separan para ver el de abajo; al elegir uno, el edificio se junta. */
+const sepPisos = (piso: string | null | undefined) => (piso == null ? 4.8 : 3);
+/** Paso máximo de una animación (s): el lienzo duerme entre cambios y, sin tope, el primer cuadro llegaba de golpe al destino. */
+const PASO_MAX = 1 / 30;
 
 const MOVIMIENTO_REDUCIDO = "(prefers-reduced-motion: reduce)";
 function useMovimientoReducido() {
@@ -61,27 +52,19 @@ function useMovimientoReducido() {
   );
 }
 
-/** Severidad más alta abierta por zona. */
-function severidadPorZona(alertas: Alerta[]) {
-  const orden: Record<Severidad, number> = { critica: 0, atencion: 1, info: 2 };
-  const m = new Map<string, Severidad>();
-  for (const a of alertas) {
-    if (a.estado === "resuelta") continue;
-    const z = a.zona ?? a.habitacion;
-    if (!z || a.severidad === "info") continue;
-    const prev = m.get(z);
-    if (!prev || orden[a.severidad] < orden[prev]) m.set(z, a.severidad);
-  }
-  return m;
-}
-
 /** Registro compartido: objetos 3D cuya posición se proyecta a la capa DOM (avatares y nombres de zona). */
 type Registro = {
   objetos: Map<string, Object3D>;
   elementos: Map<string, HTMLElement>;
   raiz: { current: HTMLDivElement | null };
+  /** Tamaño de cada nombre de zona, medido una vez por texto. */
+  medidas: WeakMap<HTMLElement, { clave: string; w: number; h: number }>;
+  /** Pisos apilados a la vista, de abajo hacia arriba: con ellos se sabe a quién tapa el piso de arriba. */
+  losas: { y: number; rects: { x0: number; x1: number; z0: number; z1: number }[] }[];
   /** Zoom (orto) o distancia (persp.) desde el que se muestran los nombres de habitación. */
   umbral: number;
+  /** Controles de la cámara para los botones de la capa DOM. */
+  camara: { acercar: (k: number) => void; verTodo: () => void } | null;
 };
 
 export default function Gemelo(props: PropsGemelo) {
@@ -91,7 +74,7 @@ export default function Gemelo(props: PropsGemelo) {
   const orto = props.modo === "2.5d";
   const raiz = useRef<HTMLDivElement>(null);
   // Registro mutable compartido por la escena y la capa DOM: vive en un ref (no en el render).
-  const registroRef = useRef<Registro>({ objetos: new Map(), elementos: new Map(), raiz, umbral: 20 });
+  const registroRef = useRef<Registro>({ objetos: new Map(), elementos: new Map(), raiz, medidas: new WeakMap(), losas: [], umbral: 20, camara: null });
   const sev = useMemo(() => severidadPorZona(props.alertas), [props.alertas]);
   const enlazar = (id: string) => (el: HTMLElement | null) => {
     if (el) registroRef.current.elementos.set(id, el);
@@ -114,14 +97,14 @@ export default function Gemelo(props: PropsGemelo) {
         orthographic={orto}
         dpr={[1, 2]}
         frameloop={hayCritica && !reducido ? "always" : "demand"}
-        camera={orto ? { position: [30, 30, 30], zoom: 24, near: -200, far: 400 } : { position: [22, 24, 26], fov: 35, near: 0.5, far: 400 }}
+        camera={orto ? { position: [30, 30, 30], zoom: 24, near: -200, far: 400 } : { position: [22, 24, 26], fov: FOV, near: 0.5, far: 400 }}
         gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
         aria-hidden
       >
         <Escena {...props} reducido={reducido} registroRef={registroRef} sev={sev} />
       </Canvas>
       {/* Capa DOM: un solo árbol React, posiciones escritas por frame (sin un root por etiqueta). */}
-      <div ref={raiz} data-cerca="1" className="group/capa pointer-events-none absolute inset-0" aria-hidden>
+      <div ref={raiz} data-cerca="1" className="pointer-events-none absolute inset-0" aria-hidden>
         {props.plano.zonas
           .filter((z) => z.tipo !== "pasillo")
           .map((z) => {
@@ -130,6 +113,8 @@ export default function Gemelo(props: PropsGemelo) {
               <span
                 key={z.id}
                 ref={enlazar(`z:${z.id}`)}
+                data-alerta={s ? 1 : undefined}
+                data-lejos={z.tipo === "habitacion" && !s ? "no" : undefined}
                 className={cn(
                   "absolute left-0 top-0 whitespace-nowrap will-change-transform",
                   s === "critica"
@@ -137,8 +122,8 @@ export default function Gemelo(props: PropsGemelo) {
                     : s === "atencion"
                       ? "rounded-full border border-warn/60 bg-fondo/85 px-2 py-0.5 text-caption font-semibold text-warn shadow-1"
                       : z.tipo === "habitacion"
-                        ? "halo text-caption font-medium text-text opacity-0 transition-opacity duration-[var(--dur)] group-data-[cerca=1]/capa:opacity-100"
-                        : "halo text-caption font-medium text-text",
+                        ? "halo text-caption font-medium text-text"
+                        : "halo text-caption font-semibold text-text",
                 )}
                 style={{ visibility: "hidden" }}
               >
@@ -147,7 +132,7 @@ export default function Gemelo(props: PropsGemelo) {
             );
           })}
         {(props.plano.exterior ?? []).map((e) => (
-          <span key={e.id} ref={enlazar(`e:${e.id}`)} className="absolute left-0 top-0 halo whitespace-nowrap text-caption font-medium text-text" style={{ visibility: "hidden" }}>
+          <span key={e.id} ref={enlazar(`e:${e.id}`)} className="absolute left-0 top-0 halo whitespace-nowrap text-caption font-semibold text-text" style={{ visibility: "hidden" }}>
             {e.nombre}
           </span>
         ))}
@@ -160,7 +145,8 @@ export default function Gemelo(props: PropsGemelo) {
             onClick={() => props.onSeleccionar?.(p.id)}
             className={cn(
               "pointer-events-auto absolute left-0 top-0 grid cursor-pointer place-items-center rounded-full bg-fondo p-0.5 shadow-2 will-change-transform after:absolute after:-inset-1 after:rounded-full",
-              props.seleccion === p.id && "z-10 shadow-focus",
+              // Bajo el piso de arriba: atenuado y detrás. Quien tiene una alerta se ve siempre entero.
+              props.seleccion === p.id ? "z-10 shadow-focus" : p.estado === "critica" || p.estado === "atencion" ? "z-[2]" : "z-[1] data-[tapado=1]:z-0 data-[tapado=1]:opacity-65",
             )}
             style={{ visibility: "hidden" }}
           >
@@ -168,38 +154,124 @@ export default function Gemelo(props: PropsGemelo) {
           </button>
         ))}
       </div>
+      {/* Mover la cámara sin arrastrar ni rueda (WCAG 2.5.7), y volver cuando se pierde el edificio de vista. */}
+      <div role="group" aria-label="Cámara del plano" className="absolute bottom-3 right-3 z-[5] flex flex-col overflow-hidden rounded-full border border-border bg-[var(--vidrio-grueso)] shadow-1">
+        <BotonCamara nombre="Acercar" icono={Plus} onClick={() => registroRef.current.camara?.acercar(1.35)} />
+        <BotonCamara nombre="Alejar" icono={Minus} onClick={() => registroRef.current.camara?.acercar(1 / 1.35)} />
+        <BotonCamara nombre="Ver toda la residencia" icono={Maximize} onClick={() => registroRef.current.camara?.verTodo()} />
+      </div>
+      <p className="pointer-events-none absolute bottom-3 left-3 rounded-full border border-border bg-[var(--vidrio-grueso)] px-3 py-1 text-caption text-muted shadow-1">
+        Arrastra para {orto ? "mover" : "girar"} · <span className="pointer-coarse:hidden">rueda</span>
+        <span className="hidden pointer-coarse:inline">pellizca</span> para acercar
+      </p>
     </div>
   );
 }
 
+function BotonCamara({ nombre, icono: I, onClick }: { nombre: string; icono: LucideIcon; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={nombre}
+      title={nombre}
+      onClick={onClick}
+      className="grid size-9 place-items-center text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:text-accent-700 focus-visible:shadow-[inset_0_0_0_2px_var(--accent-500)] focus-visible:outline-none max-sm:size-11"
+    >
+      <I aria-hidden className="size-4 stroke-[2]" />
+    </button>
+  );
+}
+
 const _v = new Vector3();
+const _hacia = new Vector3();
 const _obj = new Vector3();
 
-/** Proyecta cada objeto registrado a píxeles y mueve su elemento DOM (transform). */
+/** Deja en el registro dónde está cada piso superior (solo con todos a la vista: con uno elegido no hay nada encima). */
+function Losas({ plano, L, sep, pisos, registroRef }: { plano: Plano; L: Limites; sep: number; pisos: string[]; registroRef: RefObject<Registro> }) {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    registroRef.current.losas = pisos.slice(1).map((id, i) => ({
+      y: (i + 1) * sep,
+      rects: plano.zonas.filter((z) => z.piso === id).map((z) => ({ x0: z.x - L.cx, x1: z.x + z.w - L.cx, z0: L.cy - z.y - z.h, z1: L.cy - z.y })),
+    }));
+    invalidate();
+  });
+  return null;
+}
+
+const AVATAR = 36;
+/** Anclas que no se dibujan en la capa: su piso (o uno de sus padres) está oculto o no es el elegido. */
+const callada = (o: Object3D) => {
+  for (let a: Object3D | null = o; a; a = a.parent) if (!a.visible || a.userData.callado) return true;
+  return false;
+};
+
+/** ¿Hay un piso entre este punto y la cámara? Quien está abajo se ve a través, atenuado: si no, parece estar arriba. */
+function tapado(p: Vector3, hacia: Vector3, losas: Registro["losas"]) {
+  if (hacia.y <= 0) return false;
+  return losas.some(({ y, rects }) => {
+    if (y <= p.y) return false;
+    const k = (y - p.y) / hacia.y;
+    const x = p.x + hacia.x * k;
+    const z = p.z + hacia.z * k;
+    return rects.some((r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1);
+  });
+}
+
+/**
+ * Proyecta cada objeto registrado a píxeles y mueve su elemento DOM (transform). Los avatares que se enciman se abren
+ * unos píxeles y los nombres buscan un hueco; uno que no cabe se oculta en vez de quedar a medias. Va último en la
+ * escena: así lee las posiciones y la visibilidad de este mismo cuadro.
+ */
 function Proyector({ registroRef }: { registroRef: RefObject<Registro> }) {
   const camera = useThree((s) => s.camera);
   const size = useThree((s) => s.size);
   const controls = useThree((s) => s.controls) as unknown as { getTarget?: (v: Vector3) => Vector3 } | null;
   useFrame(() => {
     controls?.getTarget?.(_obj);
+    const reg = registroRef.current;
     const c = camera as unknown as { isOrthographicCamera?: boolean; zoom: number; position: Vector3 };
-    const cerca = c.isOrthographicCamera ? c.zoom > registroRef.current.umbral : c.position.distanceTo(_obj) < registroRef.current.umbral;
-    const raiz = registroRef.current.raiz.current;
+    const cerca = c.isOrthographicCamera ? c.zoom > reg.umbral : c.position.distanceTo(_obj) < reg.umbral;
+    const raiz = reg.raiz.current;
     if (raiz && raiz.dataset.cerca !== (cerca ? "1" : "0")) raiz.dataset.cerca = cerca ? "1" : "0";
-    registroRef.current.elementos.forEach((el, id) => {
-      const o = registroRef.current.objetos.get(id);
-      let vis = !!o;
-      for (let a: Object3D | null = o ?? null; a && vis; a = a.parent) vis = a.visible;
-      if (!o || !vis) {
-        el.style.visibility = "hidden";
-        return;
-      }
-      o.getWorldPosition(_v).project(camera);
-      const x = (_v.x * 0.5 + 0.5) * size.width;
-      const y = (-_v.y * 0.5 + 0.5) * size.height;
-      el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`;
-      el.style.visibility = _v.z < 1 ? "visible" : "hidden";
+    const poner = (el: HTMLElement, p: Punto | null) => {
+      if (p) el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+      const v = p ? "visible" : "hidden";
+      if (el.style.visibility !== v) el.style.visibility = v;
+    };
+    const pines: { el: HTMLElement; p: Punto }[] = [];
+    const nombres: { el: HTMLElement; p: Punto; alerta: boolean }[] = [];
+    reg.elementos.forEach((el, id) => {
+      const o = reg.objetos.get(id);
+      if (!o || callada(o)) return poner(el, null);
+      o.getWorldPosition(_v);
+      if (c.isOrthographicCamera) _hacia.copy(c.position).sub(_obj);
+      else _hacia.copy(c.position).sub(_v);
+      const abajo = reg.losas.length > 0 && tapado(_v, _hacia, reg.losas);
+      _v.project(camera);
+      if (_v.z >= 1) return poner(el, null);
+      const p = { x: (_v.x * 0.5 + 0.5) * size.width, y: (-_v.y * 0.5 + 0.5) * size.height };
+      if (id.startsWith("p:")) {
+        if (el.dataset.tapado !== (abajo ? "1" : "0")) el.dataset.tapado = abajo ? "1" : "0";
+        pines.push({ el, p });
+      } else if (abajo && el.dataset.alerta !== "1") poner(el, null);
+      else if (el.dataset.lejos === "no" && !cerca) poner(el, null);
+      else nombres.push({ el, p, alerta: el.dataset.alerta === "1" });
     });
+    const lugares = separar(pines.map((x) => x.p), AVATAR + 2, 20);
+    const ocupado: Caja[] = lugares.map((p) => ({ ...p, w: AVATAR, h: AVATAR }));
+    // Los botones de la cámara y la pista de abajo también tapan.
+    ocupado.push({ x: size.width - 34, y: size.height - 78, w: 52, h: 146 }, { x: 140, y: size.height - 26, w: 272, h: 32 });
+    pines.forEach((x, i) => poner(x.el, lugares[i]));
+    nombres.sort((a, b) => Number(b.alerta) - Number(a.alerta));
+    for (const { el, p, alerta } of nombres) {
+      const clave = `${el.className}|${el.textContent}`;
+      let m = reg.medidas.get(el);
+      if (m?.clave !== clave) reg.medidas.set(el, (m = { clave, w: el.offsetWidth, h: el.offsetHeight }));
+      const lugar = ubicar({ ...p, w: m.w, h: m.h }, ocupado, { w: size.width, h: size.height }, alerta);
+      if (lugar) ocupado.push({ ...lugar, w: m.w, h: m.h });
+      poner(el, lugar ?? (alerta ? p : null)); // una zona en alerta se nombra siempre
+    }
   });
   return null;
 }
@@ -228,6 +300,8 @@ function Escena({
   const pro = modo === "3d";
   const alturaMuro = pro ? 1.25 : 0.75;
   const pisos = plano.pisos.map((p) => p.id);
+  const activo = piso != null && pisos.includes(piso) ? piso : null; // un piso que ya no existe no puede dejar la escena vacía
+  const sep = sepPisos(activo);
   const luces = useMemo(
     () => ({
       ambiente: numero("--gemelo-luz-ambiente", 1.4),
@@ -261,15 +335,14 @@ function Escena({
         shadow-bias={-0.0005}
         shadow-normalBias={0.02}
       />
-      <Camara L={L} pro={pro} foco={foco} plano={plano} reducido={reducido} piso={piso} pisos={pisos} registroRef={registroRef} />
-      <Proyector registroRef={registroRef} />
+      <Camara L={L} pro={pro} foco={foco} plano={plano} reducido={reducido} piso={activo} alto={alturaMuro} registroRef={registroRef} />
       <Terreno plano={plano} L={L} P={P} />
       {(plano.exterior ?? []).map((e) => (
         <Exterior key={e.id} e={e} L={L} registroRef={registroRef} />
       ))}
       <Vegetacion plano={plano} L={L} P={P} />
       {pisos.map((pid, i) => (
-        <PisoGrupo key={pid} indice={i} visible={!pro || piso == null || piso === pid} activo={piso == null || piso === pid} pro={pro} reducido={reducido}>
+        <PisoGrupo key={pid} altura={i * sep} oculto={activo != null && i > pisos.indexOf(activo)} callado={activo != null && activo !== pid} reducido={reducido}>
           {i > 0 && <Losa zonas={plano.zonas.filter((z) => z.piso === pid)} L={L} />}
           <Zonas plano={plano} piso={pid} L={L} sev={sev} />
           <Muros plano={plano} piso={pid} L={L} alto={alturaMuro} />
@@ -278,38 +351,45 @@ function Escena({
           <Marcadores personas={personas} plano={plano} L={L} pro={pro} piso={pid} seleccion={seleccion} reducido={reducido} registroRef={registroRef} />
         </PisoGrupo>
       ))}
+      <Losas plano={plano} L={L} sep={sep} pisos={activo == null ? pisos : []} registroRef={registroRef} />
+      <Proyector registroRef={registroRef} />
     </>
   );
 }
 
-/** Pisos apilados (3D): al elegir uno, los demás se separan y se ocultan con una animación suave. */
-function PisoGrupo({
-  indice,
-  visible,
-  activo,
-  pro,
-  reducido,
-  children,
-}: {
-  indice: number;
-  visible: boolean;
-  activo: boolean;
-  pro: boolean;
-  reducido: boolean;
-  children: React.ReactNode;
-}) {
+/**
+ * Pisos apilados. Al elegir uno, los de arriba se levantan y desaparecen; los de abajo quedan como base, sin nombres ni
+ * avatares (`callado`), para que un segundo piso no flote sobre el pasto.
+ */
+function PisoGrupo({ altura, oculto, callado, reducido, children }: { altura: number; oculto: boolean; callado: boolean; reducido: boolean; children: React.ReactNode }) {
   const ref = useRef<Group>(null);
   const invalidate = useThree((s) => s.invalidate);
-  const objetivo = pro ? (visible ? indice * SEP_PISOS * (activo ? 1 : 1) : indice * SEP_PISOS + 6) : 0;
+  const iniciado = useRef(false);
+  const objetivo = altura + (oculto ? 6 : 0);
   useFrame((_, dt) => {
     const g = ref.current;
     if (!g) return;
-    const y = reducido ? objetivo : MathUtils.damp(g.position.y, objetivo, 8, dt);
+    const directo = reducido || !iniciado.current;
+    iniciado.current = true;
+    const y = directo ? objetivo : MathUtils.damp(g.position.y, objetivo, 8, Math.min(dt, PASO_MAX));
+    const visible = !oculto || Math.abs(y - objetivo) > 0.2;
+    // Un cuadro más cada vez que algo cambia: las mallas instanciadas leen la posición del cuadro anterior.
+    if (Math.abs(y - g.position.y) > 1e-4 || visible !== g.visible) invalidate();
     g.position.y = y;
-    if (Math.abs(y - objetivo) > 0.001) invalidate();
-    g.visible = visible || Math.abs(y - objetivo) > 0.2;
+    g.visible = visible;
   });
-  return <group ref={ref}>{children}</group>;
+  return (
+    <group ref={ref} userData={{ callado }}>
+      {children}
+    </group>
+  );
+}
+
+/** Caja que libera su memoria de GPU al cambiar de tamaño: al arrastrar una zona en el editor se crea una por metro. */
+function useCaja(w: number, h: number, d: number, tile: number) {
+  const g = useMemo(() => cajaConUV(w, h, d, tile), [w, h, d, tile]);
+  useEffect(() => () => g.dispose(), [g]);
+  return g;
 }
 
 /** Geometría de caja con las UV de la cara superior estiradas para que la textura se repita cada `tile` metros. */
@@ -326,10 +406,10 @@ function Terreno({ plano, L, P }: { plano: Plano; L: Limites; P: Parcela }) {
   const E = P.edificio;
   const [cx, cz] = centro(R, L);
   const [ex, ez] = centro(E, L);
-  const geo = useMemo(() => cajaConUV(R.w, 0.6, R.h, 5), [R.w, R.h]);
-  const vereda = useMemo(() => cajaConUV(E.w + 1.8, 0.06, E.h + 1.8, 2), [E.w, E.h]);
+  const geo = useCaja(R.w, 0.6, R.h, 5);
+  const vereda = useCaja(E.w + 1.8, 0.06, E.h + 1.8, 2);
   const s = useMemo(() => sendero(plano, P), [plano, P]);
-  const geoS = useMemo(() => (s ? cajaConUV(s.rect.w, 0.05, s.rect.h, 2) : null), [s]);
+  const geoS = useCaja(s?.rect.w ?? 1, 0.05, s?.rect.h ?? 1, 2);
   const pasto = useMemo(() => color("--gemelo-pasto"), []);
   const tierra = useMemo(() => color("--gemelo-tierra"), []);
   const piedra = useMemo(() => color("--gemelo-sendero"), []);
@@ -348,7 +428,7 @@ function Terreno({ plano, L, P }: { plano: Plano; L: Limites; P: Parcela }) {
       <mesh geometry={vereda} position={[ex, 0.02, ez]} receiveShadow>
         <meshStandardMaterial color={piedra} map={textura("piedra")} roughness={0.95} />
       </mesh>
-      {geoS && (
+      {s && (
         <mesh geometry={geoS} position={[sx, 0.015, sz]} receiveShadow>
           <meshStandardMaterial color={piedra} map={textura("piedra")} roughness={0.95} />
         </mesh>
@@ -380,7 +460,7 @@ function Losa({ zonas, L }: { zonas: Zona[]; L: Limites }) {
 function Exterior({ e, L, registroRef }: { e: { id: string; nombre: string; x: number; y: number; w: number; h: number }; L: Limites; registroRef: RefObject<Registro> }) {
   const [cx, cz] = centro(e, L);
   const registrar = useRegistrar(registroRef, `e:${e.id}`);
-  const geo = useMemo(() => cajaConUV(e.w - 0.5, 0.04, e.h - 0.5, 4), [e.w, e.h]);
+  const geo = useCaja(e.w - 0.5, 0.04, e.h - 0.5, 4);
   const borde = useMemo(() => color("--gemelo-sendero"), []);
   const t = 0.25;
   return (
@@ -417,6 +497,7 @@ function Instanciado({
   sombra = true,
   rugosidad = 1,
   plano = false,
+  children,
 }: {
   items: Instancia[];
   geometria: BufferGeometry;
@@ -425,6 +506,8 @@ function Instanciado({
   sombra?: boolean;
   rugosidad?: number;
   plano?: boolean;
+  /** Material propio; sin él, uno mate del `color`. */
+  children?: React.ReactNode;
 }) {
   const ref = useRef<InstancedMesh>(null);
   useLayoutEffect(() => {
@@ -446,7 +529,7 @@ function Instanciado({
   if (!items.length) return null;
   return (
     <instancedMesh ref={ref} args={[geometria, undefined, items.length]} castShadow={sombra} receiveShadow>
-      <meshStandardMaterial color={colores ? "#ffffff" : c} roughness={rugosidad} flatShading={plano} />
+      {children ?? <meshStandardMaterial color={colores ? "#ffffff" : c} roughness={rugosidad} flatShading={plano} />}
     </instancedMesh>
   );
 }
@@ -476,12 +559,12 @@ const GEO = {
   tronco: new CylinderGeometry(0.07, 0.11, 1, 8),
   esfera: new SphereGeometry(0.5, 16, 12),
   cono: new ConeGeometry(1, 1, 10),
+  copa: copaGeometria(7),
 };
 
 /** Árboles, coníferas, arbustos y flores, cada familia en un solo dibujo instanciado. */
 function Vegetacion({ plano, L, P }: { plano: Plano; L: Limites; P: Parcela }) {
   const v = useMemo(() => vegetacion(plano, L, P), [plano, L, P]);
-  const copa = useMemo(() => copaGeometria(7), []);
   const copas = useMemo(() => [color("--gemelo-copa-1"), color("--gemelo-copa-2"), color("--gemelo-copa-3")], []);
   const flores = useMemo(() => [color("--gemelo-flor-1"), color("--gemelo-flor-2")], []);
   const capas = useMemo(() => {
@@ -522,9 +605,9 @@ function Vegetacion({ plano, L, P }: { plano: Plano; L: Limites; P: Parcela }) {
   return (
     <group>
       <Instanciado items={capas.troncos} geometria={GEO.tronco} color={color("--gemelo-tronco")} />
-      <Instanciado items={capas.follaje} geometria={copa} colores={capas.tonos} />
+      <Instanciado items={capas.follaje} geometria={GEO.copa} colores={capas.tonos} />
       <Instanciado items={capas.conos} geometria={GEO.cono} color={color("--gemelo-conifera")} plano />
-      <Instanciado items={capas.arbustos} geometria={copa} colores={capas.tonosArbustos} />
+      <Instanciado items={capas.arbustos} geometria={GEO.copa} colores={capas.tonosArbustos} />
       <Instanciado items={capas.flor} geometria={GEO.esfera} colores={capas.tonosFlor} sombra={false} />
     </group>
   );
@@ -543,7 +626,7 @@ const MATERIAL_TOKEN: Record<MaterialMueble, string> = {
 /** Muebles del piso: agrupados por forma y material, un dibujo por grupo. */
 const Muebles = memo(function Muebles({ plano, piso, L }: { plano: Plano; piso: string; L: Limites }) {
   const grupos = useMemo(() => {
-    const lista: Mueble[] = [...muebles(plano.zonas.filter((z) => z.piso === piso), plano.zonas, L), ...(piso === plano.pisos[0]?.id ? bancasPatio(plano, L) : [])];
+    const lista: Mueble[] = [...muebles(plano.zonas.filter((z) => z.piso === piso), plano.zonas.filter((z) => z.piso === piso), L, entrada(plano, parcela(plano))), ...(piso === plano.pisos[0]?.id ? bancasPatio(plano, L) : [])];
     const m = new Map<string, Mueble[]>();
     for (const x of lista) m.set(`${x.forma}:${x.mat}`, [...(m.get(`${x.forma}:${x.mat}`) ?? []), x]);
     return [...m.entries()];
@@ -581,20 +664,21 @@ const Zonas = memo(function Zonas({ plano, piso, L, sev }: { plano: Plano; piso:
   const zonas = plano.zonas.filter((z) => z.piso === piso);
   return (
     <group>
-      {zonas.map((z) => (
-        <PisoZona key={z.id} z={z} L={L} s={sev.get(z.id)} />
+      {zonas.map((z, i) => (
+        <PisoZona key={z.id} z={z} L={L} s={sev.get(z.id)} orden={i} />
       ))}
     </group>
   );
 });
 
-function PisoZona({ z, L, s }: { z: Zona; L: Limites; s?: Severidad }) {
+function PisoZona({ z, L, s, orden }: { z: Zona; L: Limites; s?: Severidad; orden: number }) {
   const [x, zz] = centro(z, L);
-  const geo = useMemo(() => cajaConUV(z.w - 0.02, 0.08, z.h - 0.02, 2), [z.w, z.h]);
+  const geo = useCaja(z.w - 0.02, 0.08, z.h - 0.02, 2);
   const c = s === "critica" ? "--gemelo-crit-piso" : s === "atencion" ? "--gemelo-warn-piso" : ZONA_TOKEN[z.tipo];
   return (
     <group>
-      <mesh geometry={geo} receiveShadow position={[x, 0.04, zz]}>
+      <mesh geometry={geo} receiveShadow position={[x, 0.04 + orden * 0.0004, zz]}>
+        {/* el escalón mínimo evita que dos zonas encimadas en un borrador parpadeen */}
         <meshStandardMaterial color={color(c)} map={textura(TEXTURA_ZONA[z.tipo])} roughness={0.9} metalness={0} />
       </mesh>
       {s && <BordeAlerta x={x} z={zz} w={z.w} h={z.h} sev={s} />}
@@ -624,46 +708,42 @@ function BordeAlerta({ x, z, w, h, sev }: { x: number; z: number; w: number; h: 
   );
 }
 
+/**
+ * Muros y su filo de luz (la línea brillante del plano sobre el bosque oscuro), cada uno en un solo dibujo. Van en
+ * `Instanciado` y no en `<Instances>` de drei: ese fija su capacidad al montar, y los muros de una zona recién agregada
+ * no aparecían en la vista previa.
+ */
 const Muros = memo(function Muros({ plano, piso, L, alto }: { plano: Plano; piso: string; L: Limites; alto: number }) {
-  const lista = useMemo(() => muros(plano.zonas.filter((z) => z.piso === piso), L), [plano, piso, L]);
+  const { cuerpos, filos } = useMemo(() => {
+    const ent = plano.zonas.some((z) => z.tipo === "hall" && z.piso === piso) ? entrada(plano, parcela(plano)) : null;
+    const lista = muros(plano.zonas.filter((z) => z.piso === piso), L, ent ? [ent] : []);
+    return {
+      cuerpos: lista.map((m): Instancia => ({ x: m.x, y: alto / 2 + 0.08, z: m.z, sx: m.largo, sy: alto, sz: GROSOR_MURO, giro: m.rot })),
+      filos: lista.map((m): Instancia => ({ x: m.x, y: alto + 0.09, z: m.z, sx: m.largo + GROSOR_MURO * 0.02, sy: 0.03, sz: GROSOR_MURO * 1.04, giro: m.rot })),
+    };
+  }, [plano, piso, L, alto]);
   const opacidad = useMemo(() => numero("--gemelo-muro-opacidad", 0.4), []);
   const vidrio = opacidad < 1;
   return (
     <>
-      <FiloMuros lista={lista} alto={alto} />
-      <Instances limit={Math.max(1, lista.length)} range={lista.length} castShadow receiveShadow>
-      <boxGeometry args={[1, 1, 1]} />
+      <Instanciado items={filos} geometria={GEO.caja} sombra={false}>
+        <meshBasicMaterial color={color("--gemelo-filo")} toneMapped={false} />
+      </Instanciado>
       {/* De noche, muros de vidrio (translúcidos, sin escribir profundidad: los residentes se ven a través). De día, muros
           blancos cortados a media altura, como una maqueta de arquitectura. */}
-      <meshStandardMaterial
-        color={color("--gemelo-muro")}
-        roughness={vidrio ? 0.2 : 0.85}
-        metalness={vidrio ? 0.05 : 0}
-        transparent={vidrio}
-        opacity={opacidad}
-        depthWrite={!vidrio}
-      />
-      {lista.map((m, i) => (
-        <Instance key={i} position={[m.x, alto / 2 + 0.08, m.z]} rotation={[0, m.rot, 0]} scale={[m.largo, alto, GROSOR_MURO]} />
-      ))}
-      </Instances>
+      <Instanciado items={cuerpos} geometria={GEO.caja}>
+        <meshStandardMaterial
+          color={color("--gemelo-muro")}
+          roughness={vidrio ? 0.2 : 0.85}
+          metalness={vidrio ? 0.05 : 0}
+          transparent={vidrio}
+          opacity={opacidad}
+          depthWrite={!vidrio}
+        />
+      </Instanciado>
     </>
   );
 });
-
-/** Filo de luz sobre cada muro: la línea brillante que dibuja el plano sobre el bosque oscuro. Una sola malla instanciada. */
-function FiloMuros({ lista, alto }: { lista: ReturnType<typeof muros>; alto: number }) {
-  const c = useMemo(() => color("--gemelo-filo"), []);
-  return (
-    <Instances limit={Math.max(1, lista.length)} range={lista.length}>
-      <boxGeometry args={[1, 1, 1]} />
-      <meshBasicMaterial color={c} toneMapped={false} />
-      {lista.map((m, i) => (
-        <Instance key={i} position={[m.x, alto + 0.09, m.z]} rotation={[0, m.rot, 0]} scale={[m.largo + GROSOR_MURO * 0.02, 0.03, GROSOR_MURO * 1.04]} />
-      ))}
-    </Instances>
-  );
-}
 
 /** Anclas de los nombres de zona (borde sur de cada zona, sobre el muro). */
 function Etiquetas({ plano, piso, L, alto, registroRef }: { plano: Plano; piso: string; L: Limites; alto: number; registroRef: RefObject<Registro> }) {
@@ -713,10 +793,11 @@ function Marcadores({
   }, []);
   const blanco = useMemo(() => color("--gemelo-capsula"), []);
   const gris = useMemo(() => color("--gemelo-capsula-off"), []);
-  const n = Math.max(1, aqui.length);
+  // `<Instances>` fija su capacidad al montar: se reserva para todos, porque cualquiera puede llegar a este piso.
+  const n = Math.max(1, personas.length);
   return (
     <group>
-      <Instances limit={n} range={aqui.length} castShadow>
+      <Instances key={`c${n}`} limit={n} range={aqui.length} castShadow>
         <capsuleGeometry args={[0.3, 0.5, 6, 16]} />
         <meshStandardMaterial roughness={0.9} metalness={0} />
         {aqui.map((p) => (
@@ -730,7 +811,7 @@ function Marcadores({
           />
         ))}
       </Instances>
-      <Instances limit={n} range={aqui.length}>
+      <Instances key={`a${n}`} limit={n} range={aqui.length}>
         <ringGeometry args={[0.42, 0.58, 40]} />
         <meshBasicMaterial toneMapped={false} />
         {aqui
@@ -747,7 +828,7 @@ function Marcadores({
         .map((p) => (
           <Pulso key={p.id} destino={pos.get(p.id)!} reducido={reducido} />
         ))}
-      {seleccion && pos.get(seleccion)?.piso === piso && <Seleccion destino={pos.get(seleccion)!} />}
+      {seleccion && pos.get(seleccion)?.piso === piso && <Seleccion key={seleccion} destino={pos.get(seleccion)!} reducido={reducido} />}
     </group>
   );
 }
@@ -761,15 +842,14 @@ function useSeguir(ref: React.RefObject<{ position: Vector3 } | null>, d: Destin
   useFrame((_, dt) => {
     const o = ref.current;
     if (!o) return;
-    if (!iniciado.current || reducido) {
-      o.position.set(d.x, y, d.z);
-      iniciado.current = true;
-      return;
-    }
-    o.position.x = MathUtils.damp(o.position.x, d.x, 6, dt);
-    o.position.z = MathUtils.damp(o.position.z, d.z, 6, dt);
-    o.position.y = y;
-    if (Math.abs(o.position.x - d.x) + Math.abs(o.position.z - d.z) > 0.002) invalidate();
+    const directo = !iniciado.current || reducido;
+    iniciado.current = true;
+    const paso = Math.min(dt, PASO_MAX);
+    const x = directo ? d.x : MathUtils.damp(o.position.x, d.x, 6, paso);
+    const z = directo ? d.z : MathUtils.damp(o.position.z, d.z, 6, paso);
+    // Las instancias se dibujan con la posición del cuadro anterior: tras cada cambio se pide uno más.
+    if (Math.abs(x - o.position.x) + Math.abs(z - o.position.z) + Math.abs(y - o.position.y) > 5e-4) invalidate();
+    o.position.set(x, y, z);
   });
 }
 
@@ -820,10 +900,10 @@ function AnclaPersona({ id, destino, reducido, registroRef }: { id: string; dest
 function Pulso({ destino, reducido }: { destino: Destino; reducido: boolean }) {
   const ref = useRef<Mesh>(null);
   const crit = useMemo(() => color("--crit-dot"), []);
+  useSeguir(ref, destino, 0.11, reducido); // el pulso acompaña a la persona mientras cambia de zona
   useFrame(({ clock }) => {
     const m = ref.current;
     if (!m) return;
-    m.position.set(destino.x, 0.11, destino.z);
     const mat = m.material as MeshBasicMaterial;
     if (reducido) {
       m.scale.setScalar(1.35);
@@ -843,17 +923,27 @@ function Pulso({ destino, reducido }: { destino: Destino; reducido: boolean }) {
   );
 }
 
-function Seleccion({ destino }: { destino: Destino }) {
+function Seleccion({ destino, reducido }: { destino: Destino; reducido: boolean }) {
+  const ref = useRef<Mesh>(null);
   const c = useMemo(() => color("--accent-500"), []);
+  useSeguir(ref, destino, 0.105, reducido);
   return (
-    <mesh position={[destino.x, 0.105, destino.z]} rotation={[-Math.PI / 2, 0, 0]}>
+    <mesh ref={ref} rotation={[-Math.PI / 2, 0, 0]}>
       <ringGeometry args={[0.66, 0.76, 48]} />
       <meshBasicMaterial color={c} toneMapped={false} />
     </mesh>
   );
 }
 
-/** Cámara: 2.5D ortográfica isométrica fija (zoom y pan limitados); 3D orbital con límites. Viaja a la zona en foco. */
+const FOV = 35;
+/** Desde dónde mira la cámara al partir: isométrica fija en 2.5D; en 3D, un punto de vista que después se gira. */
+const VISTA = { iso: { azimut: Math.PI / 4, polar: 0.96 }, orbita: { azimut: 0.575, polar: 0.93 } };
+
+/**
+ * Cámara: 2.5D ortográfica isométrica fija (zoom y pan limitados); 3D orbital con límites. Parte encuadrando el
+ * edificio completo en el lienzo que haya (también en teléfono) y viaja a la zona en foco. Un cambio del plano o del
+ * tamaño de la ventana no le quita la vista a quien ya movió la cámara.
+ */
 function Camara({
   L,
   pro,
@@ -861,7 +951,7 @@ function Camara({
   plano,
   reducido,
   piso,
-  pisos,
+  alto,
   registroRef,
 }: {
   L: Limites;
@@ -869,74 +959,157 @@ function Camara({
   foco?: string | null;
   plano: Plano;
   reducido: boolean;
-  piso?: string | null;
-  pisos: string[];
+  piso: string | null;
+  alto: number;
   registroRef: RefObject<Registro>;
 }) {
   const ref = useRef<CameraControls>(null);
   const size = useThree((s) => s.size);
-  // Extensión proyectada del edificio (sin el exterior) en vista isométrica (azimut 45°).
-  const E = useMemo(() => limites({ ...plano, exterior: [] }), [plano]);
-  const diag = (E.ancho + E.alto) * Math.SQRT1_2;
-  const bx = E.cx - L.cx;
-  const bz = -(E.cy - L.cy);
-  const zoomBase = Math.max(8, Math.min((size.width * 0.88) / diag, (size.height * 0.9) / (diag * 0.66)));
-  const yPiso = pro && piso ? pisos.indexOf(piso) * SEP_PISOS : 0;
+  const gl = useThree((s) => s.gl);
+  const invalidate = useThree((s) => s.invalidate);
+  const sep = sepPisos(piso);
+  const pisos = plano.pisos.map((p) => p.id);
+  // Edificio sin el exterior, del suelo al último muro a la vista.
+  const E = limites(plano.zonas.length ? { zonas: plano.zonas } : plano);
+  const nivel = Math.max(0, piso == null ? pisos.length - 1 : pisos.indexOf(piso));
+  const { azimut, polar } = pro ? VISTA.orbita : VISTA.iso;
+  const esquinas: V3[] = [E.minX, E.maxX].flatMap((x) => [E.minY, E.maxY].flatMap((y) => [0, nivel * sep + alto].map((h): V3 => [x - L.cx, h, L.cy - y])));
+  const casa = encuadrar(esquinas, azimut, polar, size.width, size.height, pro ? FOV : undefined);
+  const huella = `${E.ancho}×${E.alto}·${nivel}·${size.width}×${size.height}`;
+
+  // Lo último que se calculó, para los efectos que solo deben correr cuando cambia el foco o el tamaño.
+  const datos = useRef({ casa, sep, plano, L, pro });
   useEffect(() => {
-    registroRef.current.umbral = pro ? 26 : zoomBase * 1.3;
-  }, [registroRef, pro, zoomBase]);
+    datos.current = { casa, sep, plano, L, pro };
+  });
+  const movida = useRef(false);
+  const lista = useRef(false);
 
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
     const A = CameraControlsImpl.ACTION;
+    const { casa: k } = datos.current;
     c.smoothTime = reducido ? 0 : 0.28;
-    c.draggingSmoothTime = 0.12;
+    c.draggingSmoothTime = reducido ? 0 : 0.12;
+    c.dollyToCursor = true;
+    c.boundaryFriction = 0.2;
     if (!pro) {
-      c.minAzimuthAngle = c.maxAzimuthAngle = Math.PI / 4;
-      c.minPolarAngle = c.maxPolarAngle = 0.96;
-      c.minZoom = zoomBase * 0.8;
-      c.maxZoom = zoomBase * 3.2;
+      c.minAzimuthAngle = c.maxAzimuthAngle = VISTA.iso.azimut;
+      c.minPolarAngle = c.maxPolarAngle = VISTA.iso.polar;
+      c.minZoom = k.zoom * 0.7;
+      c.maxZoom = Math.max(k.zoom * 3.2, 40); // en un lienzo chico, acercarse alcanza igual para leer una habitación
       c.mouseButtons.left = A.TRUCK;
       c.mouseButtons.right = A.TRUCK;
       c.mouseButtons.wheel = A.ZOOM;
       c.touches.one = A.TOUCH_TRUCK;
       c.touches.two = A.TOUCH_ZOOM_TRUCK;
-      c.dollyToCursor = true;
-      c.setBoundary(new Box3(new Vector3(-L.ancho / 2, -1, -L.alto / 2), new Vector3(L.ancho / 2, 1, L.alto / 2)));
-      c.boundaryFriction = 0.2;
-      c.setLookAt(30 + bx, 30 * 0.92, 30 + bz, bx, 0, bz, false);
-      c.zoomTo(zoomBase, false);
     } else {
       c.minPolarAngle = 0.25;
       c.maxPolarAngle = 1.2; // nunca bajo el piso
       c.minDistance = 8;
-      c.maxDistance = Math.max(30, L.ancho * 2);
+      c.maxDistance = k.distancia * 1.5;
       c.mouseButtons.left = A.ROTATE;
       c.mouseButtons.right = A.TRUCK;
       c.mouseButtons.wheel = A.DOLLY;
-      const k = 1.3; // un poco más lejos: se ve el edificio completo sobre su terreno
-      c.setLookAt(bx + E.ancho * 0.55 * k, E.ancho * 0.75 * k, bz + E.alto * 1.6 * k, bx, 0, bz, false);
     }
-  }, [pro, zoomBase, L, E, bx, bz, reducido]);
+    registroRef.current.umbral = pro ? k.distancia * 0.7 : k.zoom * 1.3;
+  }, [pro, reducido, huella, registroRef]);
 
-  // Viaje a la zona en foco (~600 ms) o corte directo con reduced-motion.
+  // La cámara no se aleja del terreno: antes en 3D se podía perder la residencia de vista.
+  useEffect(() => {
+    ref.current?.setBoundary(new Box3(new Vector3(-L.ancho / 2 - 4, -1, -L.alto / 2 - 4), new Vector3(L.ancho / 2 + 4, nivel * sep + 2, L.alto / 2 + 4)));
+  }, [L.ancho, L.alto, nivel, sep]);
+
+  // Al crecer el plano cambia el centro de la escena: la cámara se corre lo mismo y la imagen no salta.
+  const origen = useRef({ x: L.cx, y: L.cy });
   useEffect(() => {
     const c = ref.current;
+    const dx = origen.current.x - L.cx;
+    const dz = L.cy - origen.current.y;
+    origen.current = { x: L.cx, y: L.cy };
+    if (!c || !lista.current || (!dx && !dz)) return;
+    c.getTarget(_obj);
+    c.moveTo(_obj.x + dx, _obj.y, _obj.z + dz, false);
+  }, [L.cx, L.cy]);
+
+  /** Vuelve al edificio completo. `entera`: también recupera el ángulo de partida. */
+  const irACasa = (animar: boolean, entera: boolean) => {
+    const c = ref.current;
     if (!c) return;
-    const z = foco ? plano.zonas.find((zz) => zz.id === foco) : null;
+    const { casa: k, pro: es3d } = datos.current;
+    const [x, y, z] = k.mira;
+    if (entera) c.setLookAt(x + k.hacia[0] * k.distancia, y + k.hacia[1] * k.distancia, z + k.hacia[2] * k.distancia, x, y, z, animar);
+    else {
+      c.moveTo(x, y, z, animar);
+      if (es3d) c.dollyTo(k.distancia, animar);
+    }
+    if (!es3d) c.zoomTo(k.zoom, animar);
+    movida.current = false;
+  };
+  const irA = useRef(irACasa);
+  useEffect(() => {
+    irA.current = irACasa;
+  });
+
+  // Tamaño nuevo de la ventana o del edificio: se reencuadra, salvo que alguien esté mirando otra cosa.
+  useEffect(() => {
+    if (movida.current || (foco && lista.current)) return;
+    irA.current(false, !lista.current);
+    lista.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- el foco tiene su propio efecto; aquí solo importa el tamaño
+  }, [huella]);
+
+  // Viaje a la zona en foco (~600 ms) o corte directo con reduced-motion.
+  const antes = useRef<string | null>(null);
+  useEffect(() => {
+    const c = ref.current;
+    const clave = `${foco ?? ""}|${piso ?? ""}`;
+    if (!c || antes.current === clave) return;
+    const primera = antes.current == null;
+    antes.current = clave;
+    const { plano: pl, L: l, casa: k, sep: s, pro: es3d } = datos.current;
+    const z = lugarDe(pl, foco);
     if (!z) {
-      c.moveTo(bx, yPiso, bz, !reducido);
-      if (!pro) c.zoomTo(zoomBase, !reducido);
+      if (!primera) irA.current(!reducido, false);
       return;
     }
-    const [x, zz] = centro(z, L);
-    const y = pro ? plano.pisos.findIndex((p) => p.id === z.piso) * SEP_PISOS : 0;
-    c.moveTo(x, y, zz, !reducido);
-    if (pro) c.dollyTo(14, !reducido);
-    else c.zoomTo(Math.min(zoomBase * 2.2, c.maxZoom), !reducido);
-  }, [foco, plano, L, pro, zoomBase, reducido, yPiso, bx, bz]);
+    const [x, zz] = centro(z, l);
+    c.moveTo(x, pl.pisos.findIndex((p) => p.id === z.piso) * s, zz, !reducido);
+    if (es3d) c.dollyTo(Math.min(14, k.distancia * 0.6), !reducido);
+    else c.zoomTo(Math.min(k.zoom * 2.2, c.maxZoom), !reducido);
+    movida.current = false;
+  }, [foco, piso, reducido]);
+
+  useEffect(() => {
+    const c = ref.current;
+    const reg = registroRef.current;
+    if (!c) return;
+    const tocar = () => {
+      movida.current = true;
+    };
+    c.addEventListener("controlstart", tocar);
+    reg.camara = {
+      acercar: (k) => {
+        movida.current = true;
+        if (datos.current.pro) c.dollyTo(Math.min(c.maxDistance, Math.max(c.minDistance, c.distance / k)), !reducido);
+        else c.zoomTo(Math.min(c.maxZoom, Math.max(c.minZoom, (c.camera as { zoom: number }).zoom * k)), !reducido);
+      },
+      verTodo: () => irA.current(!reducido, true),
+    };
+    return () => {
+      c.removeEventListener("controlstart", tocar);
+      reg.camara = null;
+    };
+  }, [registroRef, reducido]);
+
+  // El navegador puede soltar la GPU (equipo que despierta, teléfono en segundo plano): al volver, se dibuja de nuevo.
+  useEffect(() => {
+    const lienzo = gl.domElement;
+    const volver = () => invalidate();
+    lienzo.addEventListener("webglcontextrestored", volver);
+    return () => lienzo.removeEventListener("webglcontextrestored", volver);
+  }, [gl, invalidate]);
 
   return <CameraControls ref={ref} makeDefault />;
 }
-

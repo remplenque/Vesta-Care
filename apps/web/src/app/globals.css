@@ -217,9 +217,9 @@
   --gemelo-cielo: #ffffff;
   --gemelo-base: #b4cfa8;
   --gemelo-sol: #fff4e2;
-  --gemelo-luz-ambiente: 0.6;
-  --gemelo-luz-cielo: 0.26;
-  --gemelo-luz-sol: 0.55;
+  --gemelo-luz-ambiente: 1.15;
+  --gemelo-luz-cielo: 0.6;
+  --gemelo-luz-sol: 1.5;
   --gemelo-pasto: #86c06a;
   --gemelo-tierra: #85664a;
   --gemelo-sendero: #e2dccf;
@@ -464,8 +464,9 @@
   /* Texto suelto sobre el gemelo: un halo del color del fondo lo separa del piso y los muros en los dos temas. */
   .halo {
     text-shadow:
+      0 0 2px var(--fondo-0),
       0 0 3px var(--fondo-0),
-      0 0 6px var(--fondo-0);
+      0 0 8px var(--fondo-0);
   }
   /* Vidrio: tinte translúcido + filo de luz + un reflejo que sigue al puntero (lib/brillo.ts escribe --mx/--my). */
   .vidrio {

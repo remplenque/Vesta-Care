@@ -1,8 +1,7 @@
 "use client";
 import { BellRing, SquareDashed } from "lucide-react";
-import dynamic from "next/dynamic";
 import { Tabs } from "radix-ui";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { cn } from "@/lib/cn";
 import { alertaPrincipal, useVivo } from "@/lib/vivo";
 import type { Alerta, Plano } from "@/lib/tipos";
@@ -11,18 +10,19 @@ import { ResidentStrip } from "@/components/vesta/resident-strip";
 import { EmptyState } from "@/components/vesta/empty-state";
 import { Lente } from "@/components/ui/lente";
 import { Segmented } from "@/components/ui/segmented";
-import { nombreZona, REGLA } from "@/lib/formato";
+import { lugares, nombreZona, REGLA } from "@/lib/formato";
 import { ConsentBanner } from "@/components/vesta/consent";
-import { EditorPlano, plantilla } from "@/components/plano/editor";
+import { EditorPlano } from "@/components/plano/editor";
+import { plantilla } from "@/components/plano/plano";
 import { PanelPersona } from "./panel-persona";
-import type { ModoGemelo } from "@/components/gemelo/gemelo";
+import { Gemelo } from "@/components/gemelo";
+import { lugarDe, zonaDePersona } from "@/components/gemelo/geometria";
+import type { ModoGemelo } from "@/components/gemelo/tipos";
 
 type Panel = "alertas" | "plano";
 
-const Gemelo = dynamic(() => import("@/components/gemelo/gemelo"), {
-  ssr: false,
-  loading: () => <div className="size-full animate-pulse rounded-xl bg-surface-2/60" aria-hidden />,
-});
+/** Sin plano guardado se parte de aquí. Fijo: el editor compara contra esto para saber si hay cambios. */
+const PLANTILLA = plantilla(6);
 
 export function Turno({ slug, panelInicial = "alertas" }: { slug: string; panelInicial?: Panel }) {
   const org = useVivo((s) => s.org);
@@ -52,32 +52,42 @@ export function Turno({ slug, panelInicial = "alertas" }: { slug: string; panelI
   const sinDatos = personas.filter((p) => p.estado === "sin_datos").length;
   const urgentes = alertas.filter((a) => a.severidad === "critica" && a.estado === "abierta");
   const puedeGestionar = rol !== "familiar_vinculado";
+  const sinPieza = enBorrador ? personas.filter((p) => p.habitacion && !borrador.zonas.some((z) => z.id === p.habitacion)).length : 0;
+  const lugaresPlano = lugares(plano) ?? undefined;
   const abiertas = alertas.filter((a) => a.estado !== "resuelta").length;
 
   const etiqueta = useMemo(() => {
     const base = `${personas.length} residentes`;
     if (!urgentes.length) return `${base}, sin alertas urgentes.`;
-    const z = urgentes.map((a) => nombreZona(plano?.zonas, a.zona ?? a.habitacion)).filter(Boolean);
+    const z = urgentes.map((a) => nombreZona(lugares(plano), a.zona ?? a.habitacion)).filter(Boolean);
     return `${base}, ${urgentes.length} alerta${urgentes.length > 1 ? "s" : ""} urgente${urgentes.length > 1 ? "s" : ""} en ${z.join(", ")}.`;
   }, [personas.length, urgentes, plano]);
+
+  /** Lleva la cámara a una zona. Si se está mirando otro piso, cambia de piso: si no, la cámara llegaba a un lugar oculto. */
+  const enfocar = (zona: string | null, abrirPiso = false) => {
+    setFoco(zona);
+    const z = planoVista && lugarDe(planoVista, zona);
+    if (z && planoVista.pisos.length > 1) setPiso((p) => (abrirPiso || p != null ? z.piso : p));
+  };
 
   const elegirAlerta = (a: Alerta) => {
     setAlertaSel(a.id);
     setSeleccion(a.persona_id);
-    setFoco(a.zona ?? a.habitacion ?? null);
-    const p = personasMap[a.persona_id];
-    if (pro && p && plano) {
-      const z = plano.zonas.find((z) => z.id === (a.zona ?? a.habitacion));
-      if (z) setPiso(z.piso);
-    }
+    enfocar(a.zona ?? a.habitacion ?? null, true);
   };
 
   const elegirPersona = (id: string) => {
     const p = personasMap[id];
     setSeleccion(id);
     setAlertaSel(alertaPrincipal(alertasMap, id)?.id ?? null);
-    setFoco(p ? (pro ? p.zona : p.habitacion) ?? null : null);
+    enfocar(p ? zonaDePersona(p, modo === "3d") : null); // adonde está dibujada en esta vista
   };
+
+  // El editor avisa la zona elegida desde un efecto: la función tiene que ser estable.
+  const enfocarBorrador = useCallback((id: string | null, pisoZona: string) => {
+    setFoco(id);
+    if (id) setPiso((p) => (p != null ? pisoZona : p));
+  }, []);
 
   const cerrarPanel = () => {
     setSeleccion(null);
@@ -94,13 +104,13 @@ export function Turno({ slug, panelInicial = "alertas" }: { slug: string; panelI
           {sinMon ? ` · ${sinMon} sin monitoreo` : ""}
         </p>
         <div className="ml-auto flex items-center gap-2">
-          {pro && modo === "3d" && plano && plano.pisos.length > 1 && (
+          {planoVista && planoVista.pisos.length > 1 && (
             <Segmented
               etiqueta="Piso"
               tamano="sm"
               valor={piso ?? "todos"}
               onChange={(v) => setPiso(v === "todos" ? null : v)}
-              opciones={[{ valor: "todos", texto: "Todos" }, ...plano.pisos.map((p) => ({ valor: p.id, texto: p.nombre }))]}
+              opciones={[{ valor: "todos", texto: "Todos" }, ...planoVista.pisos.map((p) => ({ valor: p.id, texto: p.nombre }))]}
             />
           )}
           {pro ? (
@@ -131,7 +141,7 @@ export function Turno({ slug, panelInicial = "alertas" }: { slug: string; panelI
               foco={foco}
               seleccion={seleccion}
               onSeleccionar={elegirPersona}
-              piso={modo === "3d" ? piso : null}
+              piso={piso}
               etiqueta={etiqueta}
               className="absolute inset-0"
             />
@@ -140,13 +150,9 @@ export function Turno({ slug, panelInicial = "alertas" }: { slug: string; panelI
               Arma el plano en minutos con la plantilla de pasillo y habitaciones.
             </EmptyState>
           )}
-          <p className="vidrio-flotante pointer-events-none absolute bottom-3 left-3 rounded-full border border-border px-3 py-1 text-caption text-muted">
-            Arrastra para {modo === "3d" ? "girar" : "mover"} · <span className="pointer-coarse:hidden">rueda</span>
-            <span className="hidden pointer-coarse:inline">pellizca</span> para acercar
-          </p>
           {enBorrador && (
-            <p className="pointer-events-none absolute left-3 top-3 animate-aparece rounded-full border border-warn/40 bg-warn-bg px-3 py-1 text-caption font-semibold text-warn">
-              Vista previa del plano · sin guardar
+            <p className="pointer-events-none absolute left-3 top-3 animate-aparece rounded-full border border-warn/60 bg-[var(--vidrio-grueso)] px-3 py-1 text-caption font-semibold text-warn">
+              Vista previa del plano · sin guardar{sinPieza ? ` · ${sinPieza} sin habitación` : ""}
             </p>
           )}
           {seleccion && personasMap[seleccion] && (
@@ -154,7 +160,7 @@ export function Turno({ slug, panelInicial = "alertas" }: { slug: string; panelI
               persona={personasMap[seleccion]}
               alertaId={alertaSel}
               slug={slug}
-              zonas={plano?.zonas}
+              zonas={lugaresPlano}
               onCerrar={cerrarPanel}
               puedeGestionar={puedeGestionar}
             />
@@ -198,7 +204,7 @@ export function Turno({ slug, panelInicial = "alertas" }: { slug: string; panelI
           <Tabs.Content value="alertas" forceMount className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden focus-visible:outline-none">
             <AlertQueue
               alertas={alertasMap}
-              zonas={plano?.zonas}
+              zonas={lugaresPlano}
               seleccionada={alertaSel}
               onSeleccionar={elegirAlerta}
               puedeGestionar={puedeGestionar}
@@ -218,14 +224,14 @@ export function Turno({ slug, panelInicial = "alertas" }: { slug: string; panelI
             {rol !== "director" && <ConsentBanner className="mb-3">Solo la dirección puede guardar cambios en el plano.</ConsentBanner>}
             {planoAbierto && org?.sitio && (
               <EditorPlano
-                key={`${plano?.zonas.length}:${plano?.version}`}
-                inicial={plano ?? plantilla(6)}
+                key={org.sitio.id}
+                inicial={plano ?? PLANTILLA}
                 sitioId={org.sitio.id}
                 pro={pro}
-                compacto
                 activo={panel === "plano"}
                 onCambio={setBorrador}
-                onSeleccion={setFoco}
+                onSeleccion={enfocarBorrador}
+                puedeGuardar={rol === "director"}
               />
             )}
           </Tabs.Content>

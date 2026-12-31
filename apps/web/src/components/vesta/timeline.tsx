@@ -2,12 +2,12 @@
 import { Activity, BatteryLow, Bell, Droplet, Footprints, HeartPulse, LogIn, LogOut, MapPin, Moon, Radio, TriangleAlert, Watch } from "lucide-react";
 import { useMemo } from "react";
 import { useEventos } from "@/lib/consultas";
-import { FUENTE, dia, duracionSueno, fechaHora, hace, hora, enZona, num } from "@/lib/formato";
+import { FUENTE, dia, duracionSueno, fechaHora, hace, hora, enZona, num, type Lugar } from "@/lib/formato";
 import { useAhora } from "@/lib/reloj";
-import type { EventoApi, Zona } from "@/lib/tipos";
+import type { EventoApi } from "@/lib/tipos";
 import { useVivo } from "@/lib/vivo";
 
-function describir(e: EventoApi, zonas?: Zona[]) {
+function describir(e: EventoApi, zonas?: Lugar[]) {
   const s = e.subtipo;
   switch (s) {
     case "fc":
@@ -47,7 +47,7 @@ function describir(e: EventoApi, zonas?: Zona[]) {
 }
 
 /** Línea de tiempo: historial REST + eventos que llegan por el WebSocket. Agrupa latidos repetidos. */
-export function Timeline({ personaId, zonas, limite = 30 }: { personaId: string; zonas?: Zona[]; limite?: number }) {
+export function Timeline({ personaId, zonas, limite = 30 }: { personaId: string; zonas?: Lugar[]; limite?: number }) {
   const ahora = useAhora(15000);
   const { data = [] } = useEventos(personaId, 80);
   const vivos = useVivo((s) => s.eventos[personaId]);

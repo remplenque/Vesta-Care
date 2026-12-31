@@ -1,6 +1,6 @@
 // El gemelo lee los colores de los tokens CSS (no hay hex en el código del 3D). Cambian con el tema: la caché va por tema.
 import { Color } from "three";
-import type { Estado, Zona } from "@/lib/tipos";
+import type { Estado } from "@/lib/tipos";
 
 const cache = new Map<string, string>();
 
@@ -21,17 +21,6 @@ export const color = (nombre: string) => new Color(token(nombre));
 export const numero = (nombre: string, porDefecto = 1) => {
   const n = parseFloat(token(nombre));
   return Number.isFinite(n) ? n : porDefecto;
-};
-
-export const ZONA_TOKEN: Record<Zona["tipo"], string> = {
-  habitacion: "--zona-habitacion",
-  comedor: "--zona-comun",
-  estar: "--zona-comun",
-  enfermeria: "--zona-enfermeria",
-  banos: "--zona-enfermeria",
-  pasillo: "--zona-pasillo",
-  hall: "--zona-hall",
-  patio: "--zona-patio",
 };
 
 export const ESTADO_TOKEN: Record<Estado, string> = {

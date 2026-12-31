@@ -161,8 +161,9 @@ El servidor filtra (D-014); la UI nunca es la barrera. Aun así, la UI no debe i
 - El estado mutable compartido vive en refs (`registroRef`), no en el render (reglas del React Compiler).
 - Los pines no tienen 44 px: el camino accesible a cada residente es la `ResidentStrip`. Si agregas una acción en el
   gemelo, dale también un camino por teclado fuera del canvas.
-- Carga diferida: `dynamic(() => import("@/components/gemelo/gemelo"), { ssr: false })`. three.js no puede entrar al
-  bundle inicial.
+- Usa siempre `<Gemelo>` de `@/components/gemelo`: carga three.js en diferido (no puede entrar al bundle inicial) y
+  cae a `plano-simple.tsx` sin WebGL o si la escena falla. Lo que agregues al gemelo tiene que existir también ahí.
+- Todo lo que va sobre el lienzo pasa por `capa.ts` para no encimarse; los botones se registran como espacio ocupado.
 
 ## 8. Layout
 

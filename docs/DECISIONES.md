@@ -361,3 +361,22 @@ persona u organización (`conPrevio`, `lib/previo.ts`). Un corte de red ya no ci
 ### D-062 · En el teléfono, una tabla ancha es una lista
 Residentes y Bitácora pasan a tarjetas bajo 768 px (`useTelefono`). La cifra de un signo vital nunca se corta: si falta
 ancho, cede el gráfico que la acompaña.
+
+### D-063 · Los pisos se apilan separados y lo tapado se atenúa
+Con dos pisos, el segundo quedaba dibujado dentro del primero. Ahora hay aire entre losas en 2.5D y en 3D, el selector
+de piso está en las dos vistas y elegir a alguien lleva a su piso. Un pin bajo la losa de arriba se ve atenuado
+(`data-tapado`); los rótulos se separan entre sí y de los botones (`capa.ts`).
+
+### D-064 · Sin WebGL el turno sigue funcionando
+Si el equipo no puede dibujar en 3D, o la escena falla, el turno muestra un plano plano en HTML (`plano-simple.tsx`) con
+las mismas personas, zonas y alertas. Un error del gemelo nunca bota la página.
+
+### D-065 · Dos personas pueden editar el plano sin pisarse
+El servidor numera las versiones. El editor manda la `base` desde la que partió y, si otra persona guardó entremedio,
+responde 409: se elige entre ver la versión nueva o seguir con la propia. El servidor rechaza medidas absurdas (más de
+200 m por lado).
+
+### D-066 · Los explicadores no bajan código de terceros
+El despiece del reloj cargaba three.js desde un CDN y sin él quedaba en blanco. Va empaquetado en
+`public/explicadores/lib`. `scripts/explicadores/ajustes.mjs` es el último paso de `pnpm explicadores`: traduce los
+controles de los kits, sigue el tema de Vesta y acomoda el teléfono. No edites los HTML a mano.

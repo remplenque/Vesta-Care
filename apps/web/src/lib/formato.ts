@@ -1,5 +1,5 @@
 // Formato es-CL. La hora que se muestra es siempre la del reloj virtual de la API (no la del navegador).
-import type { Alcance, Estado, Fuente, Persona, Severidad, Zona } from "./tipos";
+import type { Alcance, Estado, Fuente, Persona, Plano, Severidad, Zona } from "./tipos";
 
 const TZ = "America/Santiago";
 
@@ -130,7 +130,12 @@ export const ROL_TEXTO: Record<string, string> = {
 
 export const TURNO_TEXTO: Record<string, string> = { dia: "Turno día", noche: "Turno noche", tarde: "Turno tarde" };
 
-export function nombreZona(zonas: Zona[] | undefined, id?: string | null) {
+/** Lugares con nombre de un plano: las zonas y lo de afuera (el patio), donde un beacon también puede ver a alguien. */
+export const lugares = (plano?: Plano | null) => plano && [...plano.zonas, ...(plano.exterior ?? [])];
+
+export type Lugar = Pick<Zona, "id" | "nombre">;
+
+export function nombreZona(zonas: Lugar[] | null | undefined, id?: string | null) {
   if (!id) return null;
   if (id === "fuera") return "Fuera de la residencia";
   if (id === "casa") return "En casa";
@@ -138,7 +143,7 @@ export function nombreZona(zonas: Zona[] | undefined, id?: string | null) {
 }
 
 /** "En Habitación 4", "En casa", "Fuera de la residencia": dónde está, como frase completa. */
-export function enZona(zonas: Zona[] | undefined, id?: string | null) {
+export function enZona(zonas: Lugar[] | null | undefined, id?: string | null) {
   if (!id) return null;
   if (id === "fuera" || id === "casa") return nombreZona(zonas, id);
   return `En ${nombreZona(zonas, id)}`;

@@ -127,8 +127,8 @@ const PASOS: Tendencia = {
   disponible: true,
   autorizado: true,
 };
-const PLAN: PlanCfg = { nombre: "ELEAM Base", modo: "ELEAM", precio_clp: 0, precio_texto: "$0", max_residentes: 40, historial_dias: 30 };
-const PLAN2: PlanCfg = { nombre: "ELEAM Pro", modo: "ELEAM", precio_clp: 89990, precio_texto: "$89.990 / mes", max_residentes: 120, historial_dias: 365 };
+const PLAN: PlanCfg = { nombre: "ELEAM Base", modo: "ELEAM", precio_clp: 0, precio_texto: "$0", max_residentes: 15, historial_dias: 30 };
+const PLAN2: PlanCfg = { nombre: "ELEAM Pro", modo: "ELEAM", precio_clp: 1500, precio_texto: "$1.500 por residente al mes", max_residentes: 60, historial_dias: 365 };
 
 /* ----------------------------------------------------------------------------- tokens */
 const COLORES: [string, string[]][] = [
@@ -296,7 +296,7 @@ export default function Sistema() {
             </div>
           </Seccion>
 
-          <Seccion id="controles" titulo="Controles" nota="Objetivos táctiles ≥ 44 px (52 px en Familia). Foco visible con anillo lavanda de 3 px.">
+          <Seccion id="controles" titulo="Controles" nota="Objetivos táctiles ≥ 44 px (52 px en Familia). Foco visible con un anillo del color de acento.">
             <div className="flex flex-col gap-6">
               <div className="flex flex-wrap items-center gap-3">
                 <Button>Reconocer</Button>
@@ -458,8 +458,8 @@ export default function Sistema() {
                 <EmptyState titulo="Todo en calma por ahora">12 residentes con señal · 1 sin monitoreo</EmptyState>
               </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <PlanCard plan={PLAN} actual rasgos={["Hasta 40 residentes", "Gemelo 2.5D", "Bitácora CSV"]} destacado="Gratis para siempre." />
-                <PlanCard plan={PLAN2} rasgos={["Hasta 120 residentes", "Gemelo 3D", "Beacons por zona"]} />
+                <PlanCard plan={PLAN} actual rasgos={["Hasta 15 residentes", "Gemelo 2.5D", "Bitácora CSV"]} destacado="Gratis para siempre." />
+                <PlanCard plan={PLAN2} rasgos={["Hasta 60 residentes", "Gemelo 3D", "Beacons por zona"]} />
               </div>
             </div>
           </Seccion>

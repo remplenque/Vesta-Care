@@ -3,7 +3,7 @@ import { ArrowLeft, BatteryMedium, Droplet, Footprints, HeartPulse, ShieldCheck,
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useFicha, useTendencia } from "@/lib/consultas";
-import { ALCANCE, fecha, marcaCuidado, nombreZona, num, textoSenal } from "@/lib/formato";
+import { ALCANCE, fecha, marcaCuidado, lugares, nombreZona, num, textoSenal } from "@/lib/formato";
 import { useAhora } from "@/lib/reloj";
 import { useVivo } from "@/lib/vivo";
 import { Pagina } from "@/components/vesta/encabezado";
@@ -63,7 +63,7 @@ export default function Ficha() {
             {p.nombres} {p.apellidos}
           </h1>
           <p className="mt-0.5 text-body text-muted">
-            {p.edad} años · {p.habitacion ? `${nombreZona(plano?.zonas, p.habitacion)}${p.cama ? `, cama ${p.cama}` : ""}` : "Sin habitación"} {p.movilidad && `· ${p.movilidad}`}
+            {p.edad} años · {p.habitacion ? `${nombreZona(lugares(plano), p.habitacion)}${p.cama ? `, cama ${p.cama}` : ""}` : "Sin habitación"} {p.movilidad && `· ${p.movilidad}`}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <StatusBadge estado={p.estado} />
@@ -139,7 +139,7 @@ export default function Ficha() {
               <ul className="flex flex-col gap-2">
                 {ficha.alertas_recientes.slice(0, 5).map((a) => (
                   <li key={a.id}>
-                    <AlertCard alerta={a} zonas={plano?.zonas} compacta />
+                    <AlertCard alerta={a} zonas={lugares(plano) ?? undefined} compacta />
                   </li>
                 ))}
               </ul>
@@ -151,7 +151,7 @@ export default function Ficha() {
             <h2 id="ev-titulo" className="mb-3 text-h3 font-semibold">
               Eventos
             </h2>
-            <Timeline personaId={id} zonas={plano?.zonas} limite={8} />
+            <Timeline personaId={id} zonas={lugares(plano) ?? undefined} limite={8} />
           </section>
           <section className="vidrio rounded-xl border border-border bg-bg p-4 shadow-1" aria-labelledby="co-titulo">
             <h2 id="co-titulo" className="mb-2 flex items-center gap-2 text-h3 font-semibold">

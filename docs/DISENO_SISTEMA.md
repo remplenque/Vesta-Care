@@ -109,7 +109,7 @@ blancos sobre pasto.
 | `--gemelo-cielo-alto` / `-bajo` | #020B08 / #0B2A1E | #D6ECE1 / #F7FBF8 | Degradado CSS detrás del lienzo (el canvas es transparente) |
 | `--gemelo-cielo` / `--gemelo-base` | menta / bosque | blanco / pasto | Luz hemisférica |
 | `--gemelo-sol` | #DFF3FF (luna) | #FFF4E2 | Luz direccional con sombras |
-| `--gemelo-luz-ambiente` / `-cielo` / `-sol` | 1,45 / 0,45 / 1,05 | 0,6 / 0,26 / 0,55 | Intensidades (números) |
+| `--gemelo-luz-ambiente` / `-cielo` / `-sol` | 1,45 / 0,45 / 1,05 | 1,15 / 0,6 / 1,5 | Intensidades (números) |
 | `--gemelo-pasto`, `--gemelo-tierra`, `--gemelo-sendero` | verdes y tierra oscuros | #86C06A, #85664A, #E2DCCF | Terreno con textura de pasto, canto de tierra, sendero desde el hall |
 | `--zona-habitacion`, `-comun`, `-enfermeria`, `-pasillo`, `-patio`, `-hall` | verdes profundos | cremas, celeste clínico y pasto | Piso de cada tipo de zona (con textura: madera, baldosa, piedra o pasto) |
 | `--gemelo-muro` + `--gemelo-muro-opacidad` | #8FD9B8 · 0,4 | #FBFAF6 · 1 | Vidrio (sin escribir profundidad) de noche; muro opaco de día |
@@ -255,7 +255,7 @@ Todos en `apps/web/src/components`. Variantes y estados visibles en `/_sistema`.
 
 | Modo | Plan | Cámara | Interacción |
 |---|---|---|---|
-| **2.5D** | ELEAM Base | Ortográfica isométrica fija (azimut 45°, polar 0,96 rad); zoom 0,8×–3,2× | Arrastrar para mover, rueda para acercar |
+| **2.5D** | ELEAM Base | Ortográfica isométrica fija (azimut 45°, polar 0,96 rad); zoom 0,8×–3,2×; selector de piso | Arrastrar para mover, rueda para acercar |
 | **3D** | ELEAM Pro | Perspectiva orbital (FOV 35°), nunca bajo el piso; selector de piso | Arrastrar para girar, rueda para acercar |
 
 - **Marcadores:** pines instanciados (`<Instances>`) con avatar DOM proyectado encima (D-018). Agrupados en grilla
@@ -269,10 +269,13 @@ Todos en `apps/web/src/components`. Variantes y estados visibles en `/_sistema`.
   Todo instanciado (`InstancedMesh`), con texturas procedurales en gris teñidas por el token (`texturas.ts`).
 - **Superficie:** cielo en degradado CSS detrás de un canvas transparente; pisos por tipo de zona; muros de vidrio de
   noche (`--gemelo-muro-opacidad` 0,4) y blancos opacos de día; filo instanciado encima; losa bajo cada zona de los
-  pisos superiores en 3D.
+  pisos superiores.
 - **Alertas:** piso de la zona en `--gemelo-crit-piso`/`--gemelo-warn-piso` + anillo pulsante en `--crit-dot`. Con una crítica el canvas
   renderiza siempre; sin críticas, a demanda.
-- **Seleccionar** un residente lleva la cámara a su zona y abre su panel.
+- **Seleccionar** un residente lleva la cámara a su piso y su zona, y abre su panel.
+- **Botones de cámara:** Acercar, Alejar y Ver toda la residencia (44 px en el teléfono), también con el teclado.
+- **Pisos (D-063):** separados entre sí; lo que queda bajo la losa de arriba se atenúa. Los rótulos no se enciman.
+- **Sin WebGL (D-064):** `plano-simple.tsx`, el mismo plano en HTML.
 - **Privacidad:** quien revocó la ubicación no aparece en el plano; su panel dice "Ubicación no autorizada por la persona."
 - **Vista previa del plano:** con la pestaña Plano del turno abierta, el gemelo dibuja el borrador del editor al
   instante (chip "Vista previa del plano · sin guardar"); elegir una zona en la grilla lleva la cámara hasta ella.

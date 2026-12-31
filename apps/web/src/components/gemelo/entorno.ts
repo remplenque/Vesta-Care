@@ -1,7 +1,7 @@
 // Entorno del gemelo: terreno, vegetación y muebles. Todo puro y determinista (misma semilla → mismo jardín), en
 // coordenadas de escena: X = x − cx, Z = −(y − cy), Y arriba. Las pruebas viven en entorno.test.ts.
 import type { Plano, Zona } from "@/lib/tipos";
-import type { Limites } from "./geometria";
+import { franjaFuera, PLANO_VACIO, type Limites, type Puerta } from "./geometria";
 
 /** Generador pseudoaleatorio determinista (mulberry32). */
 export function azar(semilla: number) {
@@ -40,7 +40,7 @@ export interface Parcela {
 }
 
 export function parcela(plano: Plano): Parcela {
-  const edificio = caja(plano.zonas.length ? plano.zonas : [{ x: 0, y: 0, w: 10, h: 10 }]);
+  const edificio = caja(plano.zonas.length ? plano.zonas : [PLANO_VACIO]);
   const todo = caja([edificio, ...(plano.exterior ?? [])]);
   const m = MARGEN_PARCELA;
   return { rect: { x: todo.x - m, y: todo.y - m, w: todo.w + 2 * m, h: todo.h + 2 * m }, edificio };
@@ -86,10 +86,13 @@ export function sendero(plano: Plano, P: Parcela): Sendero | null {
   return null;
 }
 
-/** Franja frente al hall donde el gemelo ubica a quien salió (posicionesMarcadores). Queda libre de árboles. */
-export function franjaFuera(plano: Plano): Rect | null {
-  const hall = plano.zonas.find((z) => z.tipo === "hall") ?? plano.zonas[0];
-  return hall ? { x: hall.x - 3.2, y: hall.y, w: 2.6, h: Math.max(2.6, hall.h) } : null;
+/** Vano de la entrada: donde el sendero llega al hall. Sin él, el camino terminaba en un muro. */
+export function entrada(plano: Plano, P: Parcela): Puerta | null {
+  const s = sendero(plano, P)?.rect;
+  const hall = plano.zonas.find((z) => z.tipo === "hall");
+  if (!s || !hall) return null;
+  if (s.w <= s.h) return { horiz: true, linea: s.y < hall.y ? hall.y : hall.y + hall.h, centro: s.x + s.w / 2 };
+  return { horiz: false, linea: s.x < hall.x ? hall.x : hall.x + hall.w, centro: s.y + s.h / 2 };
 }
 
 export interface Planta {
@@ -204,9 +207,10 @@ const PISO = 0.08; // cara superior de los pisos de zona
  * Muebles simples por tipo de zona (camas, mesas, sillones, mesón, plantas): lo justo para leer cada sala de un vistazo.
  * Se trabaja en el marco de un muro: `a` corre a lo largo del muro y `d` entra a la sala.
  */
-export function muebles(zonas: Zona[], todas: Zona[], L: Limites): Mueble[] {
-  const out: Mueble[] = [];
+export function muebles(zonas: Zona[], todas: Zona[], L: Limites, ent: Puerta | null = null): Mueble[] {
+  const todos: Mueble[] = [];
   for (const z of zonas) {
+    const out: Mueble[] = [];
     const puertas = ladosConPuerta(z, todas);
     const opuesto: Record<Lado, Lado> = { n: "s", s: "n", e: "o", o: "e" };
     // Muro "del fondo": el opuesto a una puerta (o el norte si no hay).
@@ -311,19 +315,28 @@ export function muebles(zonas: Zona[], todas: Zona[], L: Limites): Mueble[] {
       if (m.prof > 2.4) for (let i = 1; i < n; i++) poner(m, "caja", "metal", (i * m.largo) / n, 0.7, 0.05, 1.3, 0.95);
     } else if (z.tipo === "hall") {
       const m = marco(fondo);
-      poner(m, "caja", "madera", m.largo / 2, 0.75, Math.min(2, m.largo - 1.2), 0.62, 0.98); // mesón de recepción
+      // Recepción y banca, contra muros sin puerta: ni la del pasillo ni la entrada desde el sendero.
+      const lineas: Record<Lado, [boolean, number]> = { n: [true, z.y + z.h], s: [true, z.y], e: [false, z.x + z.w], o: [false, z.x] };
+      const libres = (["o", "e", "n", "s"] as Lado[]).filter((l) => !puertas.has(l) && !(ent && ent.horiz === lineas[l][0] && Math.abs(ent.linea - lineas[l][1]) < 1e-6));
+      const recepcion = marco(libres[0] ?? fondo);
+      poner(recepcion, "caja", "madera", recepcion.largo / 2, 0.95, Math.min(2, recepcion.largo - 1.2), 0.62, 0.98);
       planta(m, 0.5, 0.5, 1.15);
       planta(m, m.largo - 0.5, 0.5, 1.15);
-      const banco = marco(conPuerta === "o" ? "e" : "o");
-      if (banco.largo > 3) poner(banco, "caja", "madera", banco.largo / 2, 0.3, 1.6, 0.46, 0.44);
+      const banco = libres[1] ? marco(libres[1]) : null;
+      if (banco && banco.largo > 3) poner(banco, "caja", "madera", banco.largo / 2, 0.3, 1.6, 0.46, 0.44);
     } else if (z.tipo === "pasillo") {
       const largo = Math.max(z.w, z.h);
       if (largo < 8) continue;
       const m = marco(z.w >= z.h ? "n" : "e");
       for (const t of [0.5, m.largo - 0.5]) planta(m, t, 0.4, 0.85);
     }
+    // En una zona muy chica (el editor deja hasta 1 m) lo que no cabe no se dibuja: antes salía al otro lado del muro.
+    const [cx, cz] = [z.x + z.w / 2 - L.cx, -(z.y + z.h / 2 - L.cy)];
+    const cabe = (m: Mueble) =>
+      Math.min(m.sx, m.sy, m.sz) > 0.01 && Math.abs(m.x - cx) + m.sx / 2 <= z.w / 2 + 0.01 && Math.abs(m.z - cz) + m.sz / 2 <= z.h / 2 + 0.01;
+    todos.push(...out.filter(cabe));
   }
-  return out;
+  return todos;
 }
 
 /** Bancas de los patios exteriores (madera, mirando al edificio). */

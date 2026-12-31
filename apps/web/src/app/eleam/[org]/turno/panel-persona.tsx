@@ -3,9 +3,9 @@ import { ArrowRight, Droplet, HeartPulse, MapPin, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
-import { hace, nombreZona, num, REGLA, textoSenal } from "@/lib/formato";
+import { hace, nombreZona, num, REGLA, textoSenal, type Lugar } from "@/lib/formato";
 import { useAhora } from "@/lib/reloj";
-import type { Persona, Zona } from "@/lib/tipos";
+import type { Persona } from "@/lib/tipos";
 import { alertaPrincipal, useVivo } from "@/lib/vivo";
 import { Button } from "@/components/ui/button";
 import { PersonaAvatar } from "@/components/vesta/persona-avatar";
@@ -27,7 +27,7 @@ export function PanelPersona({
   persona: Persona;
   alertaId: string | null;
   slug: string;
-  zonas?: Zona[];
+  zonas?: Lugar[];
   onCerrar: () => void;
   puedeGestionar: boolean;
 }) {

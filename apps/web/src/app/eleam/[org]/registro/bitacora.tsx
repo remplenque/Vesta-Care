@@ -7,7 +7,7 @@ import { api, descargar } from "@/lib/api";
 import { avisar } from "@/lib/avisos";
 import { cn } from "@/lib/cn";
 import { conPrevio } from "@/lib/previo";
-import { REGLA, fechaHora, nombreZona, num } from "@/lib/formato";
+import { REGLA, fechaHora, lugares, nombreZona, num } from "@/lib/formato";
 import { useTelefono } from "@/lib/medios";
 import { ahoraVirtual } from "@/lib/reloj";
 import type { Alerta } from "@/lib/tipos";
@@ -59,7 +59,7 @@ function Resolucion({ a, conQuien }: { a: Alerta; conQuien?: boolean }) {
 export function Bitacora() {
   const { org } = useParams<{ org: string }>();
   const pulso = useVivo((s) => s.pulso);
-  const zonas = useVivo((s) => s.plano?.zonas);
+  const zonas = lugares(useVivo((s) => s.plano));
   const telefono = useTelefono();
   const [rango, setRango] = useState<"24h" | "7d" | "30d">("7d");
   const [regla, setRegla] = useState("");

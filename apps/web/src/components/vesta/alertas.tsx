@@ -4,9 +4,9 @@ import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { api } from "@/lib/api";
 import { avisar } from "@/lib/avisos";
 import { cn } from "@/lib/cn";
-import { REGLA, hace, hora, nombreZona } from "@/lib/formato";
+import { REGLA, hace, hora, nombreZona, type Lugar } from "@/lib/formato";
 import { useAhora } from "@/lib/reloj";
-import type { Alerta, Severidad, Zona } from "@/lib/tipos";
+import type { Alerta, Severidad } from "@/lib/tipos";
 import { alertasOrdenadas } from "@/lib/vivo";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -37,7 +37,7 @@ export function AlertCard({
   compacta,
 }: {
   alerta: Alerta;
-  zonas?: Zona[];
+  zonas?: Lugar[];
   seleccionada?: boolean;
   onSeleccionar?: (a: Alerta) => void;
   onResolver?: (a: Alerta) => void;
@@ -145,7 +145,7 @@ export function AlertQueue({
   tituloOculto,
 }: {
   alertas: Record<string, Alerta>;
-  zonas?: Zona[];
+  zonas?: Lugar[];
   seleccionada?: string | null;
   onSeleccionar?: (a: Alerta) => void;
   puedeGestionar?: boolean;

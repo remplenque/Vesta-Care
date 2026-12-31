@@ -1,6 +1,5 @@
 "use client";
 import { Bed, Box, LayoutTemplate, Plus, Redo2, Save, Trash2, Undo2 } from "lucide-react";
-import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from "react";
 import { api } from "@/lib/api";
 import { avisar } from "@/lib/avisos";
@@ -14,98 +13,89 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Kbd } from "@/components/ui/card";
 import { Menu, MenuContenido, MenuDisparador, MenuItem } from "@/components/ui/menu";
 import { useAncho } from "@/components/graficos/usar-ancho";
+import { encimadas, hueco, META, mismoPlano, nombreQueCabe, plantilla, TIPOS } from "./plano";
 
-const Gemelo = dynamic(() => import("@/components/gemelo/gemelo"), { ssr: false });
+type Marco = { minX: number; minY: number; maxX: number; maxY: number };
+/** `marco`: el lienzo queda quieto mientras se arrastra; si creciera con la zona, la zona se escaparía del puntero. */
+type Arrastre = { id: string; modo: "mover" | "redim"; x0: number; y0: number; z0: Zona; movio: boolean; marco: Marco } | null;
 
-export const TIPOS: { tipo: Zona["tipo"]; nombre: string; token: string; w: number; h: number }[] = [
-  { tipo: "habitacion", nombre: "Habitación", token: "--zona-habitacion", w: 4, h: 5 },
-  { tipo: "pasillo", nombre: "Pasillo", token: "--zona-pasillo", w: 12, h: 2 },
-  { tipo: "comedor", nombre: "Comedor", token: "--zona-comun", w: 8, h: 6 },
-  { tipo: "estar", nombre: "Sala de estar", token: "--zona-comun", w: 6, h: 6 },
-  { tipo: "enfermeria", nombre: "Enfermería", token: "--zona-enfermeria", w: 4, h: 5 },
-  { tipo: "banos", nombre: "Baños", token: "--zona-enfermeria", w: 3, h: 4 },
-  { tipo: "hall", nombre: "Hall", token: "--zona-hall", w: 5, h: 5 },
-  { tipo: "patio", nombre: "Patio", token: "--zona-patio", w: 8, h: 6 },
-];
-const META = Object.fromEntries(TIPOS.map((t) => [t.tipo, t]));
+/** Lo que se edita aquí. La versión y los beacons los pone el sistema: no cuentan como cambios sin guardar. */
+const editable = (p: Plano): Plano => ({ version: 0, pisos: p.pisos, zonas: p.zonas, exterior: p.exterior ?? [] });
+const igualPlano = (a: Plano, b: Plano) => a === b || mismoPlano(editable(a), editable(b));
 
-type Arrastre = { id: string; modo: "mover" | "redim"; x0: number; y0: number; z0: Zona; movio: boolean } | null;
-
-/** Plantilla (spec 10.3): pasillo central con N habitaciones a cada lado + hall y áreas comunes. */
-export function plantilla(n: number, piso = "P1"): Plano {
-  const ancho = 4;
-  const largo = Math.max(n * ancho, 12);
-  const zonas: Zona[] = [{ id: "PAS", nombre: "Pasillo", tipo: "pasillo", piso, x: 0, y: 6, w: largo, h: 2 }];
-  for (let i = 0; i < n; i++) {
-    zonas.push({ id: `H${i + 1}`, nombre: `Habitación ${i + 1}`, tipo: "habitacion", piso, x: i * ancho, y: 8, w: ancho, h: 5, camas: ["A", "B"] });
-  }
-  const sur: [string, string, Zona["tipo"], number][] = [
-    ["HALL", "Hall de entrada", "hall", 4],
-    ["COM", "Comedor", "comedor", 6],
-    ["EST", "Sala de estar", "estar", 5],
-    ["ENF", "Enfermería", "enfermeria", 3],
-    ["BAN", "Baños", "banos", 3],
-  ];
-  let x = 0;
-  for (const [id, nombre, tipo, w] of sur) {
-    if (x + w > largo) break;
-    zonas.push({ id, nombre, tipo, piso, x, y: 0, w, h: 6 });
-    x += w;
-  }
-  for (let i = 0; x + ancho <= largo; i++, x += ancho) {
-    zonas.push({ id: `H${n + i + 1}`, nombre: `Habitación ${n + i + 1}`, tipo: "habitacion", piso, x, y: 0, w: ancho, h: 6, camas: ["A"] });
-  }
-  return { version: 1, pisos: [{ id: piso, nombre: "Piso 1", altura_m: 2.6 }], zonas, beacons: [], exterior: [] };
-}
 
 /**
- * Editor del plano sobre una grilla de 1 m. `compacto` lo acomoda al panel derecho del turno: sin maqueta propia (el
- * gemelo de al lado es la vista previa, vía `onCambio`) y en una sola columna. `activo` apaga los atajos de teclado
- * cuando el panel está oculto.
+ * Editor del plano sobre una grilla de 1 m, en el panel derecho del turno. El gemelo de al lado es la vista previa (vía
+ * `onCambio`). `activo` apaga los atajos de teclado cuando el panel está oculto.
  */
 export function EditorPlano({
   inicial,
   sitioId,
   pro,
-  onGuardado,
   onCambio,
   onSeleccion,
-  compacto = false,
+  puedeGuardar = true,
   activo = true,
 }: {
   inicial: Plano;
   sitioId: string;
   pro: boolean;
-  onGuardado?: () => void;
   onCambio?: (p: Plano) => void;
-  /** Zona elegida en la grilla (el turno lleva la cámara del gemelo hasta ella). */
-  onSeleccion?: (id: string | null) => void;
-  compacto?: boolean;
+  /** Zona elegida en la grilla y su piso (el turno lleva la cámara del gemelo hasta ella). */
+  onSeleccion?: (id: string | null, piso: string) => void;
+  puedeGuardar?: boolean;
   activo?: boolean;
 }) {
   const [plano, setPlano] = useState<Plano>(inicial);
-  const [hist, setHist] = useState<{ atras: Plano[]; adelante: Plano[] }>({ atras: [], adelante: [] });
+  /** Versión guardada de la que parte el borrador. */
+  const [base, setBase] = useState<Plano>(inicial);
+  const [visto, setVisto] = useState<Plano>(inicial);
+  /** Lo que guardó otra persona mientras aquí había cambios sin guardar. */
+  const [ajeno, setAjeno] = useState<Plano | null>(null);
+  const [hist, setHist] = useState<{ atras: Plano[]; adelante: Plano[]; clave?: string }>({ atras: [], adelante: [] });
   const [sel, setSel] = useState<string | null>(null);
-  const [piso, setPiso] = useState(inicial.pisos[0]?.id ?? "P1");
-  const [vista, setVista] = useState<"cenital" | "maqueta">("cenital");
+  const [pisoElegido, setPiso] = useState(inicial.pisos[0]?.id ?? "P1");
   const [arr, setArr] = useState<Arrastre>(null);
   const [errores, setErrores] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [plant, setPlant] = useState(false);
   const [nHab, setNHab] = useState(6);
   const svg = useRef<SVGSVGElement>(null);
-  const [lienzo, anchoLienzo] = useAncho<HTMLDivElement>(800);
-  const sucio = JSON.stringify(plano) !== JSON.stringify(inicial);
+  const [lienzo, anchoLienzo] = useAncho<HTMLDivElement>(400);
+
+  // Llegó otra versión guardada. Sin cambios propios se adopta; con cambios, se avisa: no se pierde el trabajo de nadie.
+  if (inicial !== visto) {
+    setVisto(inicial);
+    if (igualPlano(plano, base) || igualPlano(plano, inicial)) {
+      setBase(inicial);
+      setPlano(inicial);
+      setAjeno(null);
+    } else if (igualPlano(inicial, base)) setBase(inicial);
+    else setAjeno(inicial);
+  }
+
+  const sucio = !igualPlano(plano, base);
+  // Deshacer una plantilla puede dejar elegido un piso que ya no está.
+  const piso = plano.pisos.some((p) => p.id === pisoElegido) ? pisoElegido : (plano.pisos[0]?.id ?? "P1");
+  const zSel = plano.zonas.find((z) => z.id === sel) ?? null;
+  const selVigente = zSel?.id ?? null;
   useEffect(() => {
     onCambio?.(plano);
   }, [plano, onCambio]);
   useEffect(() => {
-    onSeleccion?.(sel);
-  }, [sel, onSeleccion]);
+    onSeleccion?.(selVigente, piso);
+  }, [selVigente, piso, onSeleccion]);
+  useEffect(() => {
+    if (!sucio) return;
+    const salir = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", salir);
+    return () => window.removeEventListener("beforeunload", salir);
+  }, [sucio]);
 
-  const recordar = () => setHist((h) => ({ atras: [...h.atras.slice(-40), plano], adelante: [] }));
-  const cambiar = (f: (p: Plano) => Plano, registrar = true) => {
-    if (registrar) recordar();
+  /** `clave`: cambios seguidos sobre lo mismo (escribir un nombre letra a letra) se deshacen de una vez. */
+  const recordar = (clave?: string) => setHist((h) => (clave && h.clave === clave ? h : { atras: [...h.atras.slice(-40), plano], adelante: [], clave }));
+  const cambiar = (f: (p: Plano) => Plano, registrar: boolean | string = true) => {
+    if (registrar) recordar(typeof registrar === "string" ? registrar : undefined);
     setPlano(f);
   };
   const deshacer = () => {
@@ -122,21 +112,23 @@ export function EditorPlano({
   };
 
   const zonas = plano.zonas.filter((z) => z.piso === piso);
-  const zSel = plano.zonas.find((z) => z.id === sel) ?? null;
-  const caja = useMemo(() => {
-    const xs = plano.zonas.flatMap((z) => [z.x, z.x + z.w]);
-    const ys = plano.zonas.flatMap((z) => [z.y, z.y + z.h]);
+  const choques = useMemo(() => encimadas(plano.zonas), [plano.zonas]);
+  const cajaLibre = useMemo((): Marco => {
+    const todo = [...plano.zonas, ...(plano.exterior ?? [])];
+    const xs = todo.flatMap((z) => [z.x, z.x + z.w]);
+    const ys = todo.flatMap((z) => [z.y, z.y + z.h]);
     return { minX: Math.min(0, ...xs) - 2, minY: Math.min(0, ...ys) - 2, maxX: Math.max(20, ...xs) + 4, maxY: Math.max(14, ...ys) + 4 };
-  }, [plano.zonas]);
+  }, [plano.zonas, plano.exterior]);
+  const caja = arr?.marco ?? cajaLibre;
   const W = caja.maxX - caja.minX;
   const H = caja.maxY - caja.minY;
   // px por metro: llena el ancho disponible; con planos grandes, mínimo legible y scroll horizontal.
-  const PX = Math.max(compacto ? 9 : 18, Math.min(44, Math.floor(anchoLienzo / W)));
+  const PX = Math.max(9, Math.min(44, Math.floor(anchoLienzo / W)));
   // y del plano crece hacia arriba (norte); en SVG hacia abajo.
   const sx = (x: number) => (x - caja.minX) * PX;
   const sy = (y: number) => (caja.maxY - y) * PX;
 
-  const actualizar = (id: string, cambios: Partial<Zona>, registrar = true) =>
+  const actualizar = (id: string, cambios: Partial<Zona>, registrar: boolean | string = true) =>
     cambiar((p) => ({ ...p, zonas: p.zonas.map((z) => (z.id === id ? { ...z, ...cambios } : z)) }), registrar);
 
   const nuevaId = (tipo: Zona["tipo"]) => {
@@ -151,7 +143,7 @@ export function EditorPlano({
     const n = tipo === "habitacion" ? `Habitación ${id.slice(1)}` : m.nombre;
     cambiar((p) => ({
       ...p,
-      zonas: [...p.zonas, { id, nombre: n, tipo, piso, x: Math.round(caja.minX + 3), y: Math.round(caja.maxY - m.h - 3), w: m.w, h: m.h, ...(tipo === "habitacion" ? { camas: ["A"] } : {}) }],
+      zonas: [...p.zonas, { id, nombre: n, tipo, piso, ...hueco(p, piso, m.w, m.h), w: m.w, h: m.h, ...(tipo === "habitacion" ? { camas: ["A"] } : {}) }],
     }));
     setSel(id);
   };
@@ -159,6 +151,8 @@ export function EditorPlano({
     if (!sel) return;
     cambiar((p) => ({ ...p, zonas: p.zonas.filter((z) => z.id !== sel), beacons: (p.beacons ?? []).filter((b) => b.zona !== sel) }));
     setSel(null);
+    // La zona con foco ya no está: el foco queda en el lienzo y no se pierde al principio de la página.
+    if (svg.current?.contains(document.activeElement)) svg.current.focus();
   };
 
   const metros = (e: { clientX: number; clientY: number }) => {
@@ -167,11 +161,13 @@ export function EditorPlano({
     return { x: ((e.clientX - r.left) * k) / PX, y: ((e.clientY - r.top) * k) / PX };
   };
   const bajar = (e: RPE, z: Zona, modo: "mover" | "redim") => {
-    e.stopPropagation();
+    if (e.button !== 0) return;
+    setSel(z.id);
+    // Con el dedo, el primer toque elige y el segundo arrastra: así el lienzo se puede desplazar desde cualquier parte.
+    if (e.pointerType === "touch" && sel !== z.id) return;
     (e.target as Element).setPointerCapture(e.pointerId);
     const m = metros(e);
-    setSel(z.id);
-    setArr({ id: z.id, modo, x0: m.x, y0: m.y, z0: z, movio: false });
+    setArr({ id: z.id, modo, x0: m.x, y0: m.y, z0: z, movio: false, marco: cajaLibre });
   };
   const mover = (e: RPE) => {
     if (!arr) return;
@@ -183,12 +179,14 @@ export function EditorPlano({
       recordar();
       setArr({ ...arr, movio: true });
     }
-    if (arr.modo === "mover") actualizar(arr.id, { x: arr.z0.x + dx, y: arr.z0.y + dy }, false);
+    const { z0, marco: k } = arr;
+    const entre = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+    if (arr.modo === "mover") actualizar(arr.id, { x: entre(z0.x + dx, k.minX, k.maxX - z0.w), y: entre(z0.y + dy, k.minY, k.maxY - z0.h) }, false);
     else {
       // handle en la esquina inferior derecha: ancho crece a la derecha, alto crece hacia el sur
-      const w = Math.max(1, arr.z0.w + dx);
-      const h = Math.max(1, arr.z0.h - dy);
-      actualizar(arr.id, { w, h, y: arr.z0.y + arr.z0.h - h }, false);
+      const w = entre(z0.w + dx, 1, k.maxX - z0.x);
+      const h = entre(z0.h - dy, 1, z0.y + z0.h - k.minY);
+      actualizar(arr.id, { w, h, y: z0.y + z0.h - h }, false);
     }
   };
 
@@ -208,8 +206,10 @@ export function EditorPlano({
       if (d[e.key]) {
         e.preventDefault();
         const [dx, dy] = d[e.key];
-        if (e.shiftKey) actualizar(zSel.id, { w: Math.max(1, zSel.w + dx), h: Math.max(1, zSel.h + dy) });
-        else actualizar(zSel.id, { x: zSel.x + dx, y: zSel.y + dy });
+        // Mantener la flecha apretada es un solo cambio.
+        const clave = e.repeat ? hist.clave : undefined;
+        if (e.shiftKey) actualizar(zSel.id, { w: Math.max(1, zSel.w + dx), h: Math.max(1, zSel.h + dy) }, clave ?? `tamano:${zSel.id}:${hist.atras.length}`);
+        else actualizar(zSel.id, { x: zSel.x + dx, y: zSel.y + dy }, clave ?? `mover:${zSel.id}:${hist.atras.length}`);
       } else if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
         borrar();
@@ -224,13 +224,14 @@ export function EditorPlano({
     setErrores(null);
     const final: Plano = {
       ...plano,
-      version: (inicial.version ?? 1) + 0,
+      version: base.version ?? 1,
       beacons: pro ? plano.zonas.filter((z) => z.tipo !== "patio").map((z) => ({ id: `BCN-${z.id}`, zona: z.id })) : plano.beacons ?? [],
     };
     try {
-      await api(`sitios/${sitioId}/plano`, { method: "PUT", json: { plano: final } });
+      const r = await api<{ version: number }>(`sitios/${sitioId}/plano`, { method: "PUT", json: { plano: final, base: final.version } });
+      setBase({ ...final, version: r.version });
+      setAjeno(null);
       avisar("Plano guardado. El gemelo ya muestra la versión nueva.");
-      onGuardado?.();
     } catch (e) {
       setErrores((e as Error).message);
     } finally {
@@ -239,46 +240,59 @@ export function EditorPlano({
   };
 
   return (
-    <div className={cn("flex flex-col", compacto ? "gap-3" : "gap-4")}>
-      <div className="flex flex-wrap items-center gap-2">
-        {!compacto && (
-          <Segmented
-            etiqueta="Vista"
-            valor={vista}
-            onChange={setVista}
-            opciones={[
-              { valor: "cenital", texto: "Cenital" },
-              { valor: "maqueta", texto: "Maqueta" },
-            ]}
-          />
-        )}
-        {plano.pisos.length > 1 && (
-          <Segmented etiqueta="Piso" valor={piso} onChange={setPiso} opciones={plano.pisos.map((p) => ({ valor: p.id, texto: p.nombre }))} />
-        )}
-        <div className={cn("flex flex-wrap items-center gap-1.5", !compacto && "ml-auto gap-2")}>
-          <Button variant="ghost" size={compacto ? "icon-sm" : "icon"} aria-label="Deshacer" onClick={deshacer} disabled={!hist.atras.length}>
-            <Undo2 aria-hidden />
-          </Button>
-          <Button variant="ghost" size={compacto ? "icon-sm" : "icon"} aria-label="Rehacer" onClick={rehacer} disabled={!hist.adelante.length}>
-            <Redo2 aria-hidden />
-          </Button>
-          <Button variant="secondary" size={compacto ? "sm" : "md"} onClick={() => setPlant(true)}>
-            <LayoutTemplate aria-hidden /> {compacto ? "Plantilla" : "Usar plantilla"}
-          </Button>
-          <Button size={compacto ? "sm" : "md"} onClick={guardar} loading={guardando} disabled={!sucio}>
-            <Save aria-hidden /> Guardar{compacto ? "" : " plano"}
-          </Button>
-        </div>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Button variant="ghost" size="icon-sm" aria-label="Deshacer" onClick={deshacer} disabled={!hist.atras.length}>
+          <Undo2 aria-hidden />
+        </Button>
+        <Button variant="ghost" size="icon-sm" aria-label="Rehacer" onClick={rehacer} disabled={!hist.adelante.length}>
+          <Redo2 aria-hidden />
+        </Button>
+        <Button variant="secondary" size="sm" onClick={() => setPlant(true)}>
+          <LayoutTemplate aria-hidden /> Plantilla
+        </Button>
+        <Button size="sm" onClick={guardar} loading={guardando} disabled={!sucio || !puedeGuardar}>
+          <Save aria-hidden /> Guardar
+        </Button>
       </div>
       {errores && (
         <p role="alert" className="rounded-md border border-crit/20 bg-crit-bg px-4 py-3 text-small text-crit">
           No pudimos guardar: {errores}
         </p>
       )}
-      {compacto ? (
+      {ajeno && (
+        <div role="alert" className="flex flex-col gap-2 rounded-md border border-warn/30 bg-warn-bg px-4 py-3 text-small text-warn">
+          <p>Otra persona guardó el plano mientras lo editabas. Tus cambios siguen aquí, sin guardar.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                cambiar(() => ajeno); // se puede deshacer
+                setBase(ajeno);
+                setAjeno(null);
+              }}
+            >
+              Ver la versión nueva
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setBase(ajeno);
+                setAjeno(null);
+                setErrores(null);
+              }}
+            >
+              Seguir con la mía
+            </Button>
+          </div>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
         <Menu>
           <MenuDisparador asChild>
-            <Button variant="secondary" size="sm" className="self-start">
+            <Button variant="secondary" size="sm">
               <Plus aria-hidden /> Agregar zona
             </Button>
           </MenuDisparador>
@@ -291,39 +305,33 @@ export function EditorPlano({
             ))}
           </MenuContenido>
         </Menu>
-      ) : (
-      <section aria-label="Agregar zona" className="flex flex-wrap items-center gap-2">
-        <p className="mr-1 text-small font-medium text-muted">Agregar</p>
-        {TIPOS.map((t) => (
-          <button
-            key={t.tipo}
-            onClick={() => agregar(t.tipo)}
-            className="flex h-10 items-center gap-2 rounded-full border border-border bg-bg pl-2 pr-3 text-small font-medium hover:border-border-strong focus-visible:shadow-focus focus-visible:outline-none"
-          >
-            <span aria-hidden className="size-5 rounded-full border border-border-strong" style={{ background: `var(${t.token})` }} />
-            {t.nombre}
-            <Plus aria-hidden className="size-3.5 text-muted" />
-          </button>
-        ))}
-      </section>
-      )}
-      <div className={cn("grid grid-cols-1 gap-4", !compacto && "xl:grid-cols-[minmax(0,1fr)_280px]")}>
-        <div
-          ref={lienzo}
-          className={cn("relative overflow-auto rounded-xl border border-border", compacto ? "min-h-[220px] bg-campo" : "vidrio min-h-[480px] bg-bg shadow-1")}
-        >
-          {vista === "maqueta" ? (
-            <Gemelo plano={plano} personas={[]} alertas={[]} modo="2.5d" etiqueta="Vista previa del plano en maqueta" className="absolute inset-0" />
-          ) : (
+        {plano.pisos.length > 1 && (
+          <Segmented
+            etiqueta="Piso que se edita"
+            tamano="sm"
+            valor={piso}
+            onChange={(p) => {
+              setPiso(p);
+              setSel(null); // la zona elegida es del otro piso
+            }}
+            opciones={plano.pisos.map((p) => ({ valor: p.id, texto: p.nombre }))}
+          />
+        )}
+      </div>
+      <div className="grid grid-cols-1 gap-3">
+        <div ref={lienzo} className="relative min-h-[220px] overflow-auto rounded-xl border border-border bg-campo has-[>svg:focus-visible]:border-accent-500">
             <svg
               ref={svg}
               viewBox={`0 0 ${W * PX} ${H * PX}`}
               width={W * PX}
               height={H * PX}
-              className="block touch-none select-none"
+              tabIndex={-1}
+              className="block select-none shadow-none! outline-none!"
               onPointerMove={mover}
               onPointerUp={() => setArr(null)}
-              onPointerDown={() => setSel(null)}
+              onPointerCancel={() => setArr(null)}
+              onLostPointerCapture={() => setArr(null)}
+              onClick={(e) => (e.target as Element).closest("[data-zona]") || setSel(null)}
               role="application"
               aria-label="Lienzo del plano. Selecciona una zona y muévela con las flechas; Shift + flechas cambia su tamaño; Suprimir la borra."
             >
@@ -333,13 +341,29 @@ export function EditorPlano({
                 </pattern>
               </defs>
               <rect width={W * PX} height={H * PX} fill="url(#grilla)" />
+              {/* El patio no se edita aquí, pero ocupa terreno: se ve de fondo para no construir encima. */}
+              {piso === plano.pisos[0]?.id &&
+                plano.exterior?.map((e) => (
+                  <g key={e.id} className="pointer-events-none">
+                    <rect x={sx(e.x)} y={sy(e.y + e.h)} width={e.w * PX} height={e.h * PX} rx={3} fill="var(--zona-patio)" fillOpacity={0.35} stroke="var(--border-strong)" strokeDasharray="4 4" />
+                    <text x={sx(e.x) + 6} y={sy(e.y + e.h) + 18} className="fill-[var(--text-muted)] text-[12px]">
+                      {nombreQueCabe(e.nombre, e.w * PX - 12)}
+                    </text>
+                  </g>
+                ))}
+              {zonas.length === 0 && (
+                <text x="50%" y={32} textAnchor="middle" className="fill-[var(--text-muted)] text-[13px]">
+                  Agrega una zona o parte de una plantilla.
+                </text>
+              )}
               {zonas.map((z) => {
                 const s = sel === z.id;
+                const nombre = nombreQueCabe(z.nombre, z.w * PX - 12);
+                const camas = z.camas?.length ?? 0;
+                const detalle = [`${z.w} × ${z.h} m${camas ? ` · ${camas} cama${camas > 1 ? "s" : ""}` : ""}`, `${z.w} × ${z.h}`].find((t) => t.length * 5.9 <= z.w * PX - 12);
                 return (
-                  <g key={z.id}>
-                    <clipPath id={`c-${z.id}`}>
-                      <rect x={sx(z.x) + 2} y={sy(z.y + z.h) + 2} width={Math.max(0, z.w * PX - 4)} height={Math.max(0, z.h * PX - 4)} />
-                    </clipPath>
+                  <g key={z.id} data-zona={z.id}>
+                    <title>{z.nombre}</title>
                     <rect
                       x={sx(z.x)}
                       y={sy(z.y + z.h)}
@@ -349,7 +373,7 @@ export function EditorPlano({
                       fill={`var(${META[z.tipo]?.token ?? "--surface"})`}
                       stroke={s ? "var(--accent-600)" : "var(--border-strong)"}
                       strokeWidth={s ? 2.5 : 1.25}
-                      className="cursor-move"
+                      className={cn("cursor-move", s && "touch-none")}
                       onPointerDown={(e) => bajar(e, z, "mover")}
                       tabIndex={0}
                       role="button"
@@ -357,42 +381,46 @@ export function EditorPlano({
                       aria-pressed={s}
                       onFocus={() => setSel(z.id)}
                     />
-                    <text x={sx(z.x) + 8} y={sy(z.y + z.h) + 18} className="pointer-events-none fill-[var(--text)] text-[12px] font-medium" clipPath={`url(#c-${z.id})`}>
-                      {z.nombre}
-                    </text>
-                    <text x={sx(z.x) + 8} y={sy(z.y + z.h) + 33} className="tnum pointer-events-none fill-[var(--text-muted)] text-[11px]" clipPath={`url(#c-${z.id})`}>
-                      {z.w} × {z.h} m{z.camas?.length ? ` · ${z.camas.length} cama${z.camas.length > 1 ? "s" : ""}` : ""}
-                    </text>
+                    {z.h * PX >= 16 && (
+                      <text x={sx(z.x) + 6} y={sy(z.y + z.h) + Math.min(18, (z.h * PX) / 2 + 4)} className="pointer-events-none fill-[var(--text)] text-[12px] font-medium">
+                        {nombre}
+                      </text>
+                    )}
+                    {z.h * PX >= 40 && detalle && (
+                      <text x={sx(z.x) + 6} y={sy(z.y + z.h) + 33} className="tnum pointer-events-none fill-[var(--text-muted)] text-[11px]">
+                        {detalle}
+                      </text>
+                    )}
                     {s && (
-                      <rect
-                        x={sx(z.x + z.w) - 7}
-                        y={sy(z.y) - 7}
-                        width={14}
-                        height={14}
-                        rx={3}
-                        fill="var(--bg)"
-                        stroke="var(--accent-600)"
-                        strokeWidth={2}
-                        className="cursor-nwse-resize"
-                        onPointerDown={(e) => bajar(e, z, "redim")}
-                        aria-hidden
-                      />
+                      <g className="cursor-nwse-resize touch-none" onPointerDown={(e) => bajar(e, z, "redim")} aria-hidden>
+                        <rect x={sx(z.x + z.w) - 16} y={sy(z.y) - 16} width={32} height={32} fill="transparent" />
+                        <rect x={sx(z.x + z.w) - 7} y={sy(z.y) - 7} width={14} height={14} rx={3} fill="var(--fondo-0)" stroke="var(--accent-600)" strokeWidth={2} />
+                      </g>
                     )}
                   </g>
                 );
               })}
             </svg>
-          )}
         </div>
 
-        <aside className={cn("rounded-xl border border-border p-4", compacto ? "bg-surface" : "vidrio bg-bg shadow-1")} aria-label="Propiedades">
+        {choques.length > 0 && (
+          <p role="status" className="rounded-md border border-warn/30 bg-warn-bg px-4 py-3 text-small text-warn">
+            {choques[0][0].nombre} y {choques[0][1].nombre} se enciman{choques.length > 1 ? `, y hay ${choques.length - 1} ${choques.length > 2 ? "casos" : "caso"} más` : ""}. Sepáralas para que el
+            reloj sepa en cuál está cada persona.
+          </p>
+        )}
+
+        <aside className="rounded-xl border border-border bg-surface p-4" aria-label="Propiedades">
           {zSel ? (
             <div className="flex flex-col gap-3">
               <p className="text-caption font-medium text-muted">Zona seleccionada · {zSel.id}</p>
-              <Campo etiqueta="Nombre">{(p) => <Input {...p} value={zSel.nombre} onChange={(e) => actualizar(zSel.id, { nombre: e.target.value })} />}</Campo>
+              <Campo etiqueta="Nombre">{(p) => <Input {...p} value={zSel.nombre} onChange={(e) => actualizar(zSel.id, { nombre: e.target.value }, `nombre:${zSel.id}`)} />}</Campo>
               <Campo etiqueta="Tipo">
                 {(p) => (
-                  <Select {...p} value={zSel.tipo} onChange={(e) => actualizar(zSel.id, { tipo: e.target.value as Zona["tipo"] })}>
+                  <Select {...p} value={zSel.tipo} onChange={(e) => {
+                      const tipo = e.target.value as Zona["tipo"];
+                      actualizar(zSel.id, { tipo, camas: tipo === "habitacion" ? (zSel.camas ?? ["A"]) : undefined }); // solo las habitaciones tienen camas
+                    }}>
                     {TIPOS.map((t) => (
                       <option key={t.tipo} value={t.tipo}>
                         {t.nombre}
@@ -403,10 +431,10 @@ export function EditorPlano({
               </Campo>
               <div className="grid grid-cols-2 gap-2">
                 <Campo etiqueta="Ancho (m)">
-                  {(p) => <InputNumero key={zSel.id} {...p} valor={zSel.w} onCambio={(w) => actualizar(zSel.id, { w })} />}
+                  {(p) => <InputNumero key={zSel.id} {...p} valor={zSel.w} onCambio={(w) => actualizar(zSel.id, { w }, `ancho:${zSel.id}`)} />}
                 </Campo>
                 <Campo etiqueta="Largo (m)">
-                  {(p) => <InputNumero key={zSel.id} {...p} valor={zSel.h} onCambio={(h) => actualizar(zSel.id, { h })} />}
+                  {(p) => <InputNumero key={zSel.id} {...p} valor={zSel.h} onCambio={(h) => actualizar(zSel.id, { h }, `largo:${zSel.id}`)} />}
                 </Campo>
               </div>
               {zSel.tipo === "habitacion" && (
@@ -430,8 +458,8 @@ export function EditorPlano({
           ) : (
             <div className="flex flex-col gap-3 text-small text-muted">
               <Box aria-hidden className="size-6 text-accent-300" />
-              <p>Selecciona una zona para cambiar su nombre, tamaño y camas, o agrega una desde la paleta.</p>
-              <ul className="flex flex-col gap-1.5">
+              <p>Selecciona una zona para cambiar su nombre, tamaño y camas, o agrega una nueva.</p>
+              <ul className="flex flex-col gap-1.5 pointer-coarse:hidden">
                 <li>
                   <Kbd>←↑→↓</Kbd> mover 1 m
                 </li>
